@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ETTMS — Ethiopian Taxi / የኢትዮጵያ ታክሲ</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --shrub: #073737;
+      --shrub-mid: #0c4d4d;
+      --shrub-light: #146666;
+      --matt: #FDFFD4;
+      --matt-soft: #f6f8c8;
+      --card: #ffffff;
+      --text: #073737;
+      --muted: #3f5e5e;
+      --border: #cfd6a8;
+      --danger: #a62639;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Ethiopic", Roboto, sans-serif;
+      background: var(--matt);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(135deg, var(--shrub), var(--shrub-mid));
+      color: var(--matt);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 3px 12px rgba(7, 55, 55, 0.18);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      background: var(--matt);
+      color: var(--shrub);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+    .brand h1 { margin: 0; font-size: 1.15rem; color: var(--matt); }
+    .top-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav-link {
+      background: transparent;
+      color: var(--matt);
+      border: 1px solid transparent;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .nav-link:hover, .nav-link.active {
+      background: rgba(253, 255, 212, 0.16);
+      border-color: rgba(253, 255, 212, 0.45);
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .lang-select {
+      background: var(--matt);
+      color: var(--shrub);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      width: auto;
+    }
+    .btn {
+      background: var(--shrub);
+      color: var(--matt);
+      border: none;
+      border-radius: 9px;
+      padding: 10px 15px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.92rem;
+      transition: background 0.15s ease;
+    }
+    .btn:hover { background: var(--shrub-mid); }
+    .btn-matt {
+      background: var(--matt);
+      color: var(--shrub);
+      border: 1px solid var(--shrub);
+    }
+    .btn-matt:hover { background: var(--matt-soft); }
+    .btn-secondary {
+      background: var(--matt-soft);
+      color: var(--shrub);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #ecefa8; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .page-container {
+      max-width: 1180px;
+      margin: 22px auto;
+      padding: 0 16px;
+    }
+    .auth-grid {
+      max-width: 920px;
+      margin: 34px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+    @media (max-width: 820px) { .auth-grid { grid-template-columns: 1fr; } }
+    .welcome-panel {
+      background: linear-gradient(155deg, var(--shrub), var(--shrub-light));
+      color: var(--matt);
+      border-radius: 16px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 10px 26px rgba(7, 55, 55, 0.16);
+    }
+    .welcome-panel h2 {
+      color: var(--matt);
+      border: none;
+      font-size: 1.5rem;
+      margin: 0 0 10px 0;
+    }
+    .feature-list {
+      list-style: none;
+      padding: 0;
+      margin: 16px 0 0;
+      display: grid;
+      gap: 10px;
+      font-size: 0.93rem;
+    }
+    .feature-list li {
+      background: rgba(253, 255, 212, 0.12);
+      padding: 9px 12px;
+      border-radius: 9px;
+      border-left: 3px solid var(--matt);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 4px 14px rgba(7, 55, 55, 0.07);
+    }
+    .card h2 {
+      margin: 0 0 14px 0;
+      font-size: 1.12rem;
+      color: var(--shrub);
+      border-bottom: 2px solid var(--matt-soft);
+      padding-bottom: 8px;
+    }
+    .pill-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--matt);
+      padding: 5px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .pill-tab {
+      background: transparent;
+      color: var(--shrub);
+      border: none;
+      padding: 9px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pill-tab.active {
+      background: var(--shrub);
+      color: var(--matt);
+    }
+    label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin: 10px 0 4px;
+      color: var(--muted);
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.94rem;
+      color: var(--text);
+      background: #fff;
+    }
+    input:focus, select:focus {
+      outline: 2px solid var(--shrub);
+      border-color: var(--shrub);
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .nav-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .nav-tab {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--shrub);
+      padding: 9px 16px;
+      border-radius: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nav-tab.active {
+      background: var(--shrub);
+      color: var(--matt);
+      border-color: var(--shrub);
+    }
+    #map { width: 100%; height: 370px; border-radius: 12px; border: 2px solid var(--border); }
+    .status-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--matt);
+      color: var(--shrub);
+      border: 1px solid var(--border);
+    }
+    .log-box {
+      background: #fafce8;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      font-size: 0.85rem;
+      max-height: 165px;
+      overflow-y: auto;
+      margin-top: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 700; }
+    .hidden { display: none !important; }
+    .error { color: var(--danger); font-size: 0.86rem; margin-top: 8px; font-weight: 600; }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+  
+    .car-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+    @media (max-width: 640px) { .car-grid { grid-template-columns: repeat(2, 1fr); } }
+    .car-card {
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: #ffffff;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+    .car-card:hover { border-color: var(--shrub); }
+    .car-card.active {
+      background: var(--shrub);
+      color: var(--matt);
+      border-color: var(--shrub);
+    }
+    .car-card .car-title { font-weight: 700; font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; }
+    .car-card .car-meta { font-size: 0.76rem; opacity: 0.85; margin-top: 3px; }
+    .car-card .car-price { font-size: 0.82rem; font-weight: 700; margin-top: 5px; }
+
+  
+    .avatar-circle {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: var(--matt); color: var(--shrub);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.9rem; overflow: hidden;
+      border: 2px solid var(--matt); flex-shrink: 0;
+    }
+    .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar-lg {
+      width: 84px; height: 84px; font-size: 1.5rem;
+      border: 3px solid var(--shrub); background: var(--shrub); color: var(--matt);
+    }
+    .map-search-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0;
+      background: var(--matt-soft); padding: 10px; border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    @media (max-width: 720px) { .map-search-bar { grid-template-columns: 1fr; } }
+    .search-group { display: flex; gap: 6px; align-items: center; }
+    .search-group input { margin: 0; }
+    .search-group button { white-space: nowrap; padding: 9px 11px; font-size: 0.82rem; }
+
+  
+    .avatar-wrap {
+      position: relative;
+      display: inline-block;
+      cursor: pointer;
+    }
+    .avatar-plus-btn {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--shrub);
+      color: var(--matt);
+      border: 2px solid var(--matt);
+      font-size: 1.1rem;
+      font-weight: 800;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    .avatar-plus-btn:hover { background: var(--shrub-light); }
+
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge">ET</div>
+      <div id="header-avatar" class="avatar-circle hidden" style="cursor:pointer;" onclick="showPage('home', document.getElementById('nav-home')); showTab('profile', document.getElementById('tab-btn-profile'));" title="Profile"></div>
+      <div>
+        <h1 data-i18n="title">Ethiopian National Taxi</h1>
+        <small id="user-badge" style="opacity: 0.9;"></small>
+      </div>
+    </div>
+
+    <nav class="top-nav">
+      <button class="nav-link active" id="nav-home" onclick="showPage('home', this)" data-i18n="navHome">Home</button>
+      <button class="nav-link" id="nav-about" onclick="showPage('about', this)" data-i18n="navAbout">About Us</button>
+      <button class="nav-link" id="nav-contact" onclick="showPage('contact', this)" data-i18n="navContact">Contact</button>
+    </nav>
+
+    <div class="header-actions">
+      <select id="lang-select" class="lang-select" aria-label="Language" onchange="setLang(this.value)">
+        <option value="en">🌐 English</option>
+        <option value="am">🌐 አማርኛ</option>
+      </select>
+      <button id="logout-btn" class="btn btn-danger hidden" onclick="logoutUser()" data-i18n="signOut">Sign Out</button>
+      <a id="admin-api-btn" href="/api/docs/" class="btn btn-matt hidden" style="text-decoration:none;" data-i18n="apiDocs">API Docs</a>
+      <a id="admin-panel-btn" href="/admin/" class="btn btn-matt hidden" style="text-decoration:none;">Admin</a>
+    </div>
+  </header>
+
+  <!-- HOME PAGE (Auth Gate OR Logged-In Dashboard) -->
+  <div id="page-home">
+    <!-- 1. FRIENDLY SIGN IN / SIGN UP SCREEN -->
+    <div id="auth-screen" class="auth-grid">
+      <div class="welcome-panel">
+        <div>
+          <h2 data-i18n="welcomeTitle">Welcome to Ethiopian National Taxi</h2>
+          <p data-i18n="welcomeSub" style="line-height:1.55; opacity:0.94;">
+            Book metered, contract, or ride-hailing taxis across Addis Ababa and regional cities with transparent ETB fares and live trip tracking.
+          </p>
+          <ul class="feature-list">
+            <li data-i18n="feat1">Street & Satellite map route preview in kilometers and ETB</li>
+            <li data-i18n="feat2">Live driver GPS tracking and instant booking history</li>
+            <li data-i18n="feat3">Bilingual English & Amharic passenger experience</li>
+          </ul>
+        </div>
+        <small style="opacity:0.8; margin-top:18px;">ETTMS • Addis Ababa & Regional Ethiopia</small>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="authHeading">Sign In or Create Account</h2>
+        <div class="pill-tabs">
+          <button id="tab-signin" class="pill-tab active" onclick="toggleAuthMode('login')" data-i18n="signInTab">Sign In</button>
+          <button id="tab-signup" class="pill-tab" onclick="toggleAuthMode('register')" data-i18n="registerTab">Sign Up</button>
+        </div>
+
+        <div id="register-fields" class="hidden">
+          <label data-i18n="fullName">Full Name</label>
+          <input id="reg-name" placeholder="Abebe Bikila" />
+          <label data-i18n="phone">Ethiopian Phone</label>
+          <input id="reg-phone" placeholder="+251911223344 or 0911223344" />
+        </div>
+
+        <label data-i18n="email">Email Address</label>
+        <input id="auth-email" type="email" placeholder="you@example.com" />
+        <label data-i18n="password">Password</label>
+        <input id="auth-password" type="password" placeholder="Minimum 10 characters" />
+        <div class="hint" data-i18n="passHint">Use at least 10 characters for a strong account password.</div>
+
+        <div style="margin-top:16px;">
+          <button class="btn" style="width:100%;" id="auth-submit-btn" onclick="submitAuth()" data-i18n="signInBtn">Sign In</button>
+        </div>
+        <div id="auth-error" class="error"></div>
+      </div>
+    </div>
+
+    <!-- 2. LOGGED-IN USER DASHBOARD -->
+    <div id="app-screen" class="page-container hidden">
+      <div class="nav-tabs">
+        <button class="nav-tab active" onclick="showTab('book', this)" data-i18n="tabBook">Book a Taxi</button>
+        <button class="nav-tab" onclick="showTab('bookings', this)" data-i18n="tabBookings">My Bookings & Trips</button>
+        <button class="nav-tab" onclick="showTab('payments', this)" data-i18n="tabPayments">My Payments</button>
+        <button class="nav-tab" id="tab-btn-profile" onclick="showTab('profile', this)" data-i18n="tabProfile">Profile</button>
+      </div>
+
+      <!-- TAB 1: BOOK A TAXI -->
+      <div id="tab-book" class="grid-2">
+        <div class="card">
+          <h2 data-i18n="bookHeading">Book a Taxi</h2>
+          <div class="row">
+            <div>
+              <label data-i18n="company">Taxi Company</label>
+              <select id="company-id" onchange="filterBranches()"><option value="">Loading...</option></select>
+            </div>
+            <div>
+              <label data-i18n="branch">Branch</label>
+              <select id="branch-id"><option value="">Loading...</option></select>
+            </div>
+          </div>
+          <label data-i18n="serviceType">Service Type</label>
+          <select id="service-type" onchange="toggleContractInput()">
+            <option value="RIDE_HAILING">Ride-Hailing (ራይድ-ሄይሊንግ)</option>
+            <option value="METER">Meter Taxi (ሜትር ታክሲ)</option>
+            <option value="CONTRACT">Contract Taxi (ኮንትራት)</option>
+          </select>
+          <div id="contract-price-wrap" class="hidden" style="margin-top:8px;">
+            <label data-i18n="contractPriceLabel">Proposed Contract Price (ETB)</label>
+            <input id="contract-price-input" type="number" min="1" step="0.01" placeholder="e.g. 450.00" />
+          </div>
+          <label data-i18n="carTypeLabel">Car Type</label>
+          <input type="hidden" id="vehicle-category" value="ECONOMY" />
+          <div id="car-type-grid" class="car-grid"></div>
+          <div class="row">
+            <div>
+              <label data-i18n="pickupLabel">Pickup Address</label>
+              <input id="pickup-addr" value="Bole Medhanialem, Addis Ababa" />
+            </div>
+            <div>
+              <label data-i18n="destLabel">Destination Address</label>
+              <input id="dest-addr" value="Piassa, Addis Ababa" />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Pickup Lat / Lon</label>
+              <div class="row">
+                <input id="pickup-lat" value="8.9950" />
+                <input id="pickup-lon" value="38.7850" />
+              </div>
+            </div>
+            <div>
+              <label>Destination Lat / Lon</label>
+              <div class="row">
+                <input id="dest-lat" value="9.0330" />
+                <input id="dest-lon" value="38.7500" />
+              </div>
+            </div>
+          </div>
+          <div class="row" style="margin-top:14px;">
+            <button class="btn btn-secondary" onclick="estimateRoute()" data-i18n="estimateBtn">Estimate Route & Fare</button>
+            <button class="btn" onclick="createBooking()" data-i18n="bookBtn">Request Taxi</button>
+          </div>
+          <div id="quote-box" class="log-box hidden"></div>
+          <div id="booking-error" class="error"></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <h2 style="border:none; margin:0;" data-i18n="mapHeading">Live Map & Trip Tracking</h2>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-secondary" style="padding:5px 10px; font-size:0.8rem;" onclick="switchMapMode('street')" data-i18n="streetBtn">Street</button>
+              <button class="btn btn-secondary" style="padding:5px 10px; font-size:0.8rem;" onclick="switchMapMode('satellite')" data-i18n="satBtn">Satellite</button>
+            </div>
+          </div>
+          <div class="map-search-bar">
+            <div>
+              <label style="margin-top:0;" data-i18n="whereFrom">Where from? (Pickup)</label>
+              <div class="search-group">
+                <input id="search-from" placeholder="e.g. Bole Medhanialem, Addis Ababa" onkeydown="if(event.key==='Enter')searchPlace('pickup')" />
+                <button type="button" class="btn btn-secondary" onclick="searchPlace('pickup')" data-i18n="findBtn">Find</button>
+                <button type="button" class="btn" onclick="detectLiveLocation(false)" title="Detect my live GPS location" data-i18n="liveLocBtn">📍 Live</button>
+              </div>
+            </div>
+            <div>
+              <label style="margin-top:0;" data-i18n="whereTo">Where to? (Destination)</label>
+              <div class="search-group">
+                <input id="search-to" placeholder="e.g. Piassa, Addis Ababa" onkeydown="if(event.key==='Enter')searchPlace('dest')" />
+                <button type="button" class="btn btn-secondary" onclick="searchPlace('dest')" data-i18n="findBtn">Find</button>
+              </div>
+            </div>
+          </div>
+          <div id="map-search-status" style="font-size:0.82rem; color:var(--shrub); min-height:18px; margin-bottom:6px;"></div>
+          <p style="font-size:0.84rem; color:var(--muted); margin:4px 0 10px;" data-i18n="mapHint">
+            Click on the map to set Pickup (first click) and Destination (second click).
+          </p>
+          <div id="map"></div>
+          <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+              <strong data-i18n="statusLabel">Trip Status:</strong>
+              <span id="trip-status" class="status-pill">IDLE</span>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-secondary hidden" id="confirm-btn" onclick="confirmActiveBooking()" data-i18n="confirmBtn">Confirm Booking</button>
+              <button class="btn btn-matt hidden" id="pay-btn" onclick="payActiveBooking()" data-i18n="payBtn">Pay (Cash ETB)</button>
+            </div>
+          </div>
+          <div id="ws-log" class="log-box">Waiting for active trip...</div>
+        </div>
+      </div>
+
+      <!-- TAB 2: MY BOOKINGS & TRIPS -->
+      <div id="tab-bookings" class="card hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="border:none; margin:0;" data-i18n="tabBookings">My Bookings & Trips</h2>
+          <button class="btn btn-secondary" onclick="loadBookings()" data-i18n="refreshBtn">Refresh</button>
+        </div>
+        <div style="overflow-x:auto; margin-top:10px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Service</th>
+                <th>Pickup → Destination</th>
+                <th>Status</th>
+                <th>Fare (ETB)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="bookings-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: MY PAYMENTS -->
+      <div id="tab-payments" class="card hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="border:none; margin:0;" data-i18n="tabPayments">My Payments</h2>
+          <button class="btn btn-secondary" onclick="loadPayments()" data-i18n="refreshBtn">Refresh</button>
+        </div>
+        <div style="overflow-x:auto; margin-top:10px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Amount (ETB)</th>
+                <th>Status</th>
+                <th>Reference</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody id="payments-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 4: PROFILE -->
+      <div id="tab-profile" class="card hidden">
+        <h2 data-i18n="tabProfile">Profile</h2>
+        <div style="display:flex; gap:18px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
+          <div class="avatar-wrap" onclick="document.getElementById('profile-pic-input').click()" title="Change profile picture">
+            <div id="profile-avatar-preview" class="avatar-circle avatar-lg">ET</div>
+            <button type="button" id="profile-pic-plus-btn" class="avatar-plus-btn" aria-label="Change profile picture">+</button>
+          </div>
+          <input type="file" id="profile-pic-input" accept="image/*" style="display:none;" onchange="uploadProfilePicture()" />
+          <div>
+            <strong id="profile-display-name" style="font-size:1.15rem; color:var(--shrub);">Customer</strong>
+            <div style="font-size:0.82rem; color:var(--muted); margin-top:3px;" data-i18n="profilePicHint">Click the + button to upload or change your photo.</div>
+            <div id="profile-pic-status" style="font-size:0.84rem; margin-top:6px; color:var(--shrub); font-weight:600;"></div>
+          </div>
+        </div>
+        <div id="profile-details" style="line-height:1.9;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABOUT US PAGE -->
+  <div id="page-about" class="page-container hidden">
+    <div class="card">
+      <h2 data-i18n="aboutTitle">About Ethiopian National Taxi (ETTMS)</h2>
+      <p data-i18n="aboutBody" style="line-height:1.7;">
+        ETTMS connects licensed taxi companies, regional branches, drivers, and passengers across Ethiopia on one transparent platform. Whether you need a metered taxi, an agreed contract trip, or instant ride-hailing, fares are calculated in ETB with full trip tracking and digital receipts.
+      </p>
+      <div class="row" style="margin-top:16px;">
+        <div class="log-box" style="max-height:none;">
+          <strong data-i18n="aboutHybrid">Hybrid Services</strong><br />
+          Meter (ሜትር), Contract (ኮንትራት), and Ride-Hailing (ራይድ-ሄይሊንግ) in one unified booking flow.
+        </div>
+        <div class="log-box" style="max-height:none;">
+          <strong data-i18n="aboutCoverage">Ethiopian Coverage</strong><br />
+          Built for Addis Ababa sub-cities (Bole, Piassa, Kazanchis) and regional cities nationwide.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTACT PAGE -->
+  <div id="page-contact" class="page-container hidden">
+    <div class="card">
+      <h2 data-i18n="contactTitle">Contact Support</h2>
+      <p data-i18n="contactBody" style="line-height:1.7;">
+        Need help with a booking, driver onboarding, or company branch setup? Reach our support desk in Addis Ababa:
+      </p>
+      <div class="log-box" style="max-height:none; line-height:1.9;">
+        <strong>Email:</strong> support@ettms-demo.example<br />
+        <strong>Phone:</strong> +251 911 000 000<br />
+        <strong>Hours:</strong> Monday – Sunday, 24/7 Dispatch Support (Africa/Addis_Ababa)
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const I18N = {
+      en: {
+        title: "Ethiopian National Taxi",
+        navHome: "Home",
+        navAbout: "About Us",
+        navContact: "Contact",
+        apiDocs: "API Docs",
+        signOut: "Sign Out",
+        welcomeTitle: "Welcome to Ethiopian National Taxi",
+        welcomeSub: "Book metered, contract, or ride-hailing taxis across Addis Ababa and regional cities with transparent ETB fares and live trip tracking.",
+        feat1: "Street & Satellite map route preview in kilometers and ETB",
+        feat2: "Live driver GPS tracking and instant booking history",
+        feat3: "Bilingual English & Amharic passenger experience",
+        authHeading: "Sign In or Create Account",
+        signInTab: "Sign In",
+        registerTab: "Sign Up",
+        fullName: "Full Name",
+        phone: "Ethiopian Phone",
+        email: "Email Address",
+        password: "Password",
+        passHint: "Use at least 10 characters for a strong account password.",
+        signInBtn: "Sign In",
+        registerBtn: "Create Account",
+        tabBook: "Book a Taxi",
+        tabBookings: "My Bookings & Trips",
+        tabPayments: "My Payments",
+        tabProfile: "Profile",
+        refreshBtn: "Refresh",
+        bookHeading: "Book a Taxi",
+        company: "Taxi Company",
+        branch: "Branch",
+        serviceType: "Service Type",
+        carTypeLabel: "Car Type",
+        pickupLabel: "Pickup Address",
+        destLabel: "Destination Address",
+        estimateBtn: "Estimate Route & Fare",
+        bookBtn: "Request Taxi",
+        mapHeading: "Live Map & Trip Tracking",
+        streetBtn: "Street",
+        satBtn: "Satellite",
+        whereFrom: "Where from? (Pickup)",
+        whereTo: "Where to? (Destination)",
+        findBtn: "Find",
+        liveLocBtn: "📍 Live",
+        profilePicLabel: "Profile Picture",
+        profilePicHint: "Click the + button to upload or change your photo.",
+        mapHint: "Click on the map to set Pickup (first click) and Destination (second click).",
+        statusLabel: "Trip Status:",
+        confirmBtn: "Confirm Booking",
+        payBtn: "Pay (Cash ETB)",
+        aboutTitle: "About Ethiopian National Taxi (ETTMS)",
+        aboutBody: "ETTMS connects licensed taxi companies, regional branches, drivers, and passengers across Ethiopia on one transparent platform. Whether you need a metered taxi, an agreed contract trip, or instant ride-hailing, fares are calculated in ETB with full trip tracking and digital receipts.",
+        aboutHybrid: "Hybrid Services",
+        aboutCoverage: "Ethiopian Coverage",
+        contactTitle: "Contact Support",
+        contactBody: "Need help with a booking, driver onboarding, or company branch setup? Reach our support desk in Addis Ababa:"
+      },
+      am: {
+        title: "የኢትዮጵያ ብሔራዊ ታክሲ",
+        navHome: "መነሻ",
+        navAbout: "ስለ እኛ",
+        navContact: "ያግኙን",
+        apiDocs: "API ሰነድ",
+        signOut: "ውጣ",
+        welcomeTitle: "እንኳን ወደ የኢትዮጵያ ብሔራዊ ታክሲ በደህና መጡ",
+        welcomeSub: "በአዲስ አበባና በክልል ከተሞች የሜትር፣ የኮንትራት ወይም የራይድ-ሄይሊንግ ታክሲዎችን በግልጽ የብር ታሪፍ እና በቀጥታ የጉዞ ክትትል ይያዙ።",
+        feat1: "በመደበኛ እና በሳተላይት ካርታ የርቀት እና የብር ዋጋ ግምት",
+        feat2: "ቀጥታ የአሽከርካሪ GPS ክትትል እና የጉዞ ታሪክ",
+        feat3: "በእንግሊዝኛ እና በአማርኛ የተሟላ አገልግሎት",
+        authHeading: "ይግቡ ወይም አዲስ መለያ ይፍጠሩ",
+        signInTab: "ግባ",
+        registerTab: "ተመዝገብ",
+        fullName: "ሙሉ ስም",
+        phone: "የኢትዮጵያ ስልክ",
+        email: "ኢሜይል አድራሻ",
+        password: "የይለፍ ቃል",
+        passHint: "ጠንካራ የይለፍ ቃል ለመፍጠር ቢያንስ 10 ፊደላትን ይጠቀሙ።",
+        signInBtn: "ግባ",
+        registerBtn: "መለያ ፍጠር",
+        tabBook: "ታክሲ ይያዙ",
+        tabBookings: "የእኔ ትዕዛዞች እና ጉዞዎች",
+        tabPayments: "የእኔ ክፍያዎች",
+        tabProfile: "መገለጫ",
+        refreshBtn: "አድስ",
+        bookHeading: "ታክሲ ይያዙ",
+        company: "የታክሲ ኩባንያ",
+        branch: "ቅርንጫፍ",
+        serviceType: "የአገልግሎት ዓይነት",
+        carTypeLabel: "የመኪና ዓይነት",
+        pickupLabel: "መነሻ አድራሻ",
+        destLabel: "መድረሻ አድራሻ",
+        estimateBtn: "ርቀትና ዋጋ ተምን",
+        bookBtn: "ታክሲ እዘዝ",
+        mapHeading: "ቀጥታ ካርታ እና የጉዞ ክትትል",
+        streetBtn: "መንገድ",
+        satBtn: "ሳተላይት",
+        whereFrom: "ከየት? (መነሻ)",
+        whereTo: "ወዴት? (መድረሻ)",
+        findBtn: "ፈልግ",
+        liveLocBtn: "📍 ቀጥታ",
+        profilePicLabel: "የመገለጫ ፎቶ",
+        profilePicHint: "ፎቶ ለመስቀል ወይም ለመቀየር የ + ምልክቱን ይጫኑ።",
+        mapHint: "መነሻ (1ኛ ጠቅታ) እና መድረሻ (2ኛ ጠቅታ) ለመምረጥ ካርታው ላይ ይጫኑ።",
+        statusLabel: "የጉዞ ሁኔታ፦",
+        confirmBtn: "ትዕዛዙን አረጋግጥ",
+        payBtn: "ክፍያ ፈጽም (በጥሬ ብር)",
+        aboutTitle: "ስለ የኢትዮጵያ ብሔራዊ ታክሲ (ETTMS)",
+        aboutBody: "ETTMS ፈቃድ ያላቸውን የታክሲ ኩባንያዎች፣ ቅርንጫፎችን፣ አሽከርካሪዎችን እና ተሳፋሪዎችን በአንድ ግልጽ መድረክ ያገናኛል። የሜትር፣ የኮንትራት እና የራይድ-ሄይሊንግ አገልግሎቶችን በኢትዮጵያ ብር በቀላሉ ያገኛሉ።",
+        aboutHybrid: "የተቀናጁ አገልግሎቶች",
+        aboutCoverage: "የኢትዮጵያ ሽፋን",
+        contactTitle: "የድጋፍ አገልግሎት (ያግኙን)",
+        contactBody: "ስለ ጉዞ ትዕዛዝ፣ ስለ አሽከርካሪ ምዝገባ ወይም ስለ ኩባንያ አገልግሎት እገዛ ከፈለጉ በሚከተሉት አድራሻዎች ያግኙን፦"
+      }
+    };
+
+
+    const CAR_TYPES = [
+      { code: "ECONOMY", icon: "🚕", en: "Economy", am: "ኢኮኖሚ", seats: 4, descEn: "Everyday city rides", descAm: "ተመጣጣኝ መደበኛ ጉዞ" },
+      { code: "COMFORT", icon: "🚘", en: "Comfort", am: "ኮምፎርት", seats: 4, descEn: "AC sedan, extra legroom", descAm: "ሰፊ እና ምቹ ሴዳን" },
+      { code: "BUSINESS", icon: "💼", en: "Business", am: "ቢዝነስ", seats: 4, descEn: "Executive & VIP sedan", descAm: "ለስራ እና ለልዩ እንግዶች" },
+      { code: "SUV_XL", icon: "🚙", en: "SUV / XL", am: "ኤስዩቪ / ትልቅ", seats: 6, descEn: "6+ seats & luggage", descAm: "6+ መቀመጫ ለቤተሰብ" },
+      { code: "MINIBUS", icon: "🚐", en: "Minibus", am: "ሚኒባስ", seats: 12, descEn: "Group & airport shuttle", descAm: "እስከ 12 መቀመጫ ቡድን" },
+      { code: "EV_GREEN", icon: "⚡", en: "Electric (EV)", am: "ኤሌክትሪክ", seats: 4, descEn: "Zero-emission eco taxi", descAm: "አረንጓዴ ኤሌክትሪክ ታክሲ" }
+    ];
+    let selectedCarType = "ECONOMY";
+    let categoryPriceMap = {};
+
+    function selectCarType(code) {
+      selectedCarType = code;
+      document.getElementById("vehicle-category").value = code;
+      renderCarTypes();
+      if (categoryPriceMap[code]) {
+        const box = document.getElementById("quote-box");
+        if (!box.classList.contains("hidden")) {
+          estimateRoute();
+        }
+      }
+    }
+
+    function renderCarTypes() {
+      const grid = document.getElementById("car-type-grid");
+      if (!grid) return;
+      grid.innerHTML = CAR_TYPES.map((c) => {
+        const name = currentLang === "am" ? c.am : c.en;
+        const desc = currentLang === "am" ? c.descAm : c.descEn;
+        const seatsLabel = currentLang === "am" ? `${c.seats} መቀመጫ` : `${c.seats} seats`;
+        const price = categoryPriceMap[c.code] ? `${categoryPriceMap[c.code]} ETB` : seatsLabel;
+        return `<button type="button" class="car-card ${selectedCarType === c.code ? "active" : ""}" onclick="selectCarType('${c.code}')">
+          <div class="car-title"><span>${c.icon} ${name}</span></div>
+          <div class="car-meta">${desc}</div>
+          <div class="car-price">${price}</div>
+        </button>`;
+      }).join("");
+    }
+
+    const ADMIN_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "REGIONAL_MANAGER", "BRANCH_MANAGER"];
+    let currentLang = localStorage.getItem("ettms_lang") || "en";
+    let authMode = "login";
+    let authToken = localStorage.getItem("ettms_token") || "";
+    let activeBooking = null;
+    let allBranches = [];
+    let ws = null;
+    let map = null;
+    let streetLayer = null;
+    let satelliteLayer = null;
+    let pickupMarker = null;
+    let destMarker = null;
+    let driverMarker = null;
+    let routeLine = null;
+    let clickStep = 0;
+
+    function safeMediaUrl(url) {
+      if (!url) return "";
+      const s = String(url).trim();
+      return (s.startsWith("/") || s.startsWith("https://") || s.startsWith("http://")) ? esc(s) : "";
+    }
+
+    async function readJsonSafe(res) {
+      const text = await res.text();
+      try { return text ? JSON.parse(text) : null; } catch { return { detail: text || `HTTP ${res.status}` }; }
+    }
+
+    function setLang(lang) {
+      currentLang = lang === "am" ? "am" : "en";
+      localStorage.setItem("ettms_lang", currentLang);
+      document.getElementById("lang-select").value = currentLang;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (I18N[currentLang][key]) el.textContent = I18N[currentLang][key];
+      });
+      toggleAuthMode(authMode);
+      renderCarTypes();
+    }
+
+    function showPage(pageName, btn) {
+      ["home", "about", "contact"].forEach((p) => {
+        document.getElementById(`page-${p}`).classList.toggle("hidden", p !== pageName);
+      });
+      document.querySelectorAll(".top-nav .nav-link").forEach((el) => el.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      if (pageName === "home" && map) setTimeout(() => map.invalidateSize(), 100);
+    }
+
+    function toggleAuthMode(mode) {
+      authMode = mode;
+      document.getElementById("register-fields").classList.toggle("hidden", mode === "login");
+      document.getElementById("tab-signin").classList.toggle("active", mode === "login");
+      document.getElementById("tab-signup").classList.toggle("active", mode === "register");
+      document.getElementById("auth-submit-btn").textContent =
+        mode === "login" ? I18N[currentLang].signInBtn : I18N[currentLang].registerBtn;
+    }
+
+
+    function formatApiError(data) {
+      if (!data) return "An unexpected error occurred. Please try again.";
+      if (typeof data === "string") return data;
+      if (data.detail) return Array.isArray(data.detail) ? data.detail.join(" ") : String(data.detail);
+      if (Array.isArray(data)) return data.map(formatApiError).join(" ");
+      const parts = [];
+      for (const [field, msgs] of Object.entries(data)) {
+        const label = field.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        const text = Array.isArray(msgs) ? msgs.join(" ") : formatApiError(msgs);
+        parts.push(field === "non_field_errors" ? text : `${label}: ${text}`);
+      }
+      return parts.join(" ") || "Please check your input and try again.";
+    }
+
+    function renderAvatar(me) {
+      const initials = esc(((me.full_name || me.email || "ET").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2) || "ET").toUpperCase());
+      const hdr = document.getElementById("header-avatar");
+      const prev = document.getElementById("profile-avatar-preview");
+      const nameEl = document.getElementById("profile-display-name");
+      if (nameEl) nameEl.textContent = me.full_name || me.email || "Customer";
+      const picUrl = safeMediaUrl(me.profile_picture_url);
+      const content = picUrl ? `<img src="${picUrl}" alt="Profile" />` : initials;
+      if (hdr) {
+        hdr.innerHTML = content;
+        hdr.classList.remove("hidden");
+      }
+      if (prev) {
+        prev.innerHTML = content;
+      }
+    }
+
+    async function uploadProfilePicture() {
+      const input = document.getElementById("profile-pic-input");
+      const statusEl = document.getElementById("profile-pic-status");
+      if (!input.files || !input.files[0]) return;
+      const file = input.files[0];
+      const localUrl = URL.createObjectURL(file);
+      const previewEl = document.getElementById("profile-avatar-preview");
+      previewEl.innerHTML = `<img src="${esc(localUrl)}" alt="Profile" />`;
+      const fd = new FormData();
+      fd.append("profile_picture", file);
+      statusEl.textContent = currentLang === "am" ? "በመጫን ላይ..." : "Uploading photo...";
+      try {
+        const res = await fetch("/api/v1/auth/me/", {
+          method: "PATCH",
+          headers: authToken ? { Authorization: `Token ${authToken}` } : {},
+          body: fd
+        });
+        const data = await readJsonSafe(res);
+        if (!res.ok) {
+          statusEl.textContent = formatApiError(data);
+          return;
+        }
+        renderAvatar(data);
+        statusEl.textContent = currentLang === "am" ? "የመገለጫ ፎቶ በተሳካ ሁኔታ ተቀምጧል።" : "Profile picture updated.";
+      } catch (err) {
+        statusEl.textContent = "Could not upload image. Please check your connection and try again.";
+      } finally {
+        URL.revokeObjectURL(localUrl);
+      }
+    }
+
+    async function searchPlace(kind) {
+      const inputEl = document.getElementById(kind === "pickup" ? "search-from" : "search-to");
+      const statusEl = document.getElementById("map-search-status");
+      const q = (inputEl.value || "").trim();
+      if (!q) {
+        statusEl.textContent = currentLang === "am" ? "እባክዎ የሚፈለግ ቦታ ስም ያስገቡ።" : "Please enter a place name to search.";
+        return;
+      }
+      statusEl.textContent = currentLang === "am" ? "ቦታ በመፈለግ ላይ..." : `Searching "${q}"...`;
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=et&limit=3&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url, { headers: { Accept: "application/json" } });
+        const results = await res.json();
+        if (!results || !results.length) {
+          statusEl.textContent = currentLang === "am" ? "ቦታው አልተገኘም። ሌላ ስም ይሞክሩ ወይም ካርታው ላይ ይጫኑ።" : "Place not found. Try another name or click directly on the map.";
+          return;
+        }
+        const best = results[0];
+        const lat = parseFloat(best.lat);
+        const lon = parseFloat(best.lon);
+        const label = best.display_name.split(",").slice(0, 2).join(", ");
+        if (kind === "pickup") {
+          document.getElementById("pickup-lat").value = lat.toFixed(6);
+          document.getElementById("pickup-lon").value = lon.toFixed(6);
+          document.getElementById("pickup-addr").value = label;
+          if (pickupMarker) pickupMarker.setLatLng([lat, lon]);
+        } else {
+          document.getElementById("dest-lat").value = lat.toFixed(6);
+          document.getElementById("dest-lon").value = lon.toFixed(6);
+          document.getElementById("dest-addr").value = label;
+          if (destMarker) destMarker.setLatLng([lat, lon]);
+        }
+        if (map) map.setView([lat, lon], 14);
+        statusEl.textContent = `Selected: ${label}`;
+        estimateRoute();
+      } catch (err) {
+        statusEl.textContent = "Location search is temporarily unavailable. You can click directly on the map.";
+      }
+    }
+
+    function detectLiveLocation(silent = false) {
+      const statusEl = document.getElementById("map-search-status");
+      if (!navigator.geolocation) {
+        if (!silent) statusEl.textContent = "Browser GPS is not supported on this device.";
+        return;
+      }
+      if (!silent) statusEl.textContent = currentLang === "am" ? "የቀጥታ መገኛዎን በመፈለግ ላይ..." : "Detecting your live GPS location...";
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          document.getElementById("pickup-lat").value = lat.toFixed(6);
+          document.getElementById("pickup-lon").value = lon.toFixed(6);
+          if (pickupMarker) pickupMarker.setLatLng([lat, lon]);
+          if (map) map.setView([lat, lon], 15);
+          try {
+            const rev = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`);
+            const data = await rev.json();
+            const label = data && data.display_name ? data.display_name.split(",").slice(0, 2).join(", ") : `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+            document.getElementById("pickup-addr").value = label;
+            document.getElementById("search-from").value = label;
+            statusEl.textContent = `Live location detected: ${label}`;
+          } catch (_) {
+            statusEl.textContent = `Live location detected (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+          }
+          estimateRoute();
+        },
+        () => {
+          if (!silent) statusEl.textContent = "Location access was denied. Enter your pickup address or click on the map.";
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, (c) => (
+        { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]
+      ));
+    }
+
+    function headers() {
+      const h = { "Content-Type": "application/json" };
+      if (authToken) h["Authorization"] = `Token ${authToken}`;
+      return h;
+    }
+
+    function initMap() {
+      if (map) {
+        setTimeout(() => map.invalidateSize(), 100);
+        return;
+      }
+      streetLayer = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        { attribution: "Tiles Esri", maxZoom: 19 }
+      );
+      satelliteLayer = L.layerGroup([
+        L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          { attribution: "Imagery Esri", maxZoom: 19 }
+        ),
+        L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+          { attribution: "Labels Esri", maxZoom: 19 }
+        )
+      ]);
+      map = L.map("map", { center: [9.0108, 38.7613], zoom: 13, layers: [streetLayer] });
+      L.control.layers({ Street: streetLayer, Satellite: satelliteLayer }).addTo(map);
+      pickupMarker = L.marker([8.995, 38.785]).addTo(map).bindPopup("Pickup");
+      destMarker = L.marker([9.033, 38.75]).addTo(map).bindPopup("Destination");
+      detectLiveLocation(true);
+      map.on("click", (e) => {
+        const { lat, lng } = e.latlng;
+        if (clickStep % 2 === 0) {
+          document.getElementById("pickup-lat").value = lat.toFixed(6);
+          document.getElementById("pickup-lon").value = lng.toFixed(6);
+          pickupMarker.setLatLng([lat, lng]);
+        } else {
+          document.getElementById("dest-lat").value = lat.toFixed(6);
+          document.getElementById("dest-lon").value = lng.toFixed(6);
+          destMarker.setLatLng([lat, lng]);
+        }
+        clickStep++;
+      });
+    }
+
+    function switchMapMode(mode) {
+      if (!map) return;
+      if (mode === "satellite") {
+        if (map.hasLayer(streetLayer)) map.removeLayer(streetLayer);
+        if (!map.hasLayer(satelliteLayer)) map.addLayer(satelliteLayer);
+      } else {
+        if (map.hasLayer(satelliteLayer)) map.removeLayer(satelliteLayer);
+        if (!map.hasLayer(streetLayer)) map.addLayer(streetLayer);
+      }
+    }
+
+    function updateAdminVisibility(role) {
+      const isAdmin = ADMIN_ROLES.includes(role);
+      document.getElementById("admin-api-btn").classList.toggle("hidden", !isAdmin);
+      document.getElementById("admin-panel-btn").classList.toggle("hidden", !isAdmin);
+    }
+
+    function showAppScreen() {
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("app-screen").classList.remove("hidden");
+      document.getElementById("logout-btn").classList.remove("hidden");
+      initMap();
+      loadDashboardData();
+    }
+
+    function showAuthScreen() {
+      document.getElementById("app-screen").classList.add("hidden");
+      document.getElementById("auth-screen").classList.remove("hidden");
+      document.getElementById("logout-btn").classList.add("hidden");
+      document.getElementById("user-badge").textContent = "";
+      document.getElementById("header-avatar").classList.add("hidden");
+      updateAdminVisibility("");
+    }
+
+    function showTab(name, btn) {
+      ["book", "bookings", "payments", "profile"].forEach((t) => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== name);
+      });
+      document.querySelectorAll(".nav-tab").forEach((el) => el.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      if (name === "book" && map) setTimeout(() => map.invalidateSize(), 100);
+      if (name === "bookings") loadBookings();
+      if (name === "payments") loadPayments();
+    }
+
+    async function submitAuth() {
+      const errEl = document.getElementById("auth-error");
+      errEl.textContent = "";
+      const url = authMode === "login" ? "/api/v1/auth/login/" : "/api/v1/auth/register/";
+      const body = {
+        email: document.getElementById("auth-email").value.trim(),
+        password: document.getElementById("auth-password").value
+      };
+      if (authMode === "register") {
+        body.full_name = document.getElementById("reg-name").value.trim();
+        body.phone_number = document.getElementById("reg-phone").value.trim();
+        body.preferred_language = currentLang;
+      }
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await readJsonSafe(res);
+      if (!res.ok) {
+        errEl.textContent = formatApiError(data);
+        return;
+      }
+      authToken = data.token;
+      localStorage.setItem("ettms_token", authToken);
+      showAppScreen();
+    }
+
+    async function logoutUser() {
+      if (authToken) {
+        await fetch("/api/v1/auth/logout/", { method: "POST", headers: headers() }).catch(() => {});
+      }
+      authToken = "";
+      activeBooking = null;
+      categoryPriceMap = {};
+      localStorage.removeItem("ettms_token");
+      if (ws) { ws.close(); ws = null; }
+      if (driverMarker && map) { map.removeLayer(driverMarker); driverMarker = null; }
+      if (routeLine && map) { map.removeLayer(routeLine); routeLine = null; }
+      document.getElementById("trip-status").textContent = "IDLE";
+      document.getElementById("confirm-btn").classList.add("hidden");
+      document.getElementById("pay-btn").classList.add("hidden");
+      document.getElementById("quote-box").classList.add("hidden");
+      document.getElementById("quote-box").innerHTML = "";
+      document.getElementById("ws-log").textContent = "Waiting for active trip...";
+      showAuthScreen();
+    }
+
+    function filterBranches() {
+      const compId = document.getElementById("company-id").value;
+      const brSel = document.getElementById("branch-id");
+      const filtered = allBranches.filter((b) => b.company === compId);
+      brSel.innerHTML = filtered.length
+        ? filtered.map((b) => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")
+        : '<option value="">-- No branches --</option>';
+      categoryPriceMap = {};
+      renderCarTypes();
+      document.getElementById("quote-box").classList.add("hidden");
+    }
+
+    async function loadDashboardData() {
+      if (!authToken) return;
+      const [meRes, compRes, brRes] = await Promise.all([
+        fetch("/api/v1/auth/me/", { headers: headers() }),
+        fetch("/api/v1/organizations/companies/", { headers: headers() }),
+        fetch("/api/v1/organizations/branches/", { headers: headers() })
+      ]);
+      if (meRes.status === 401) {
+        logoutUser();
+        return;
+      }
+      if (meRes.ok) {
+        const me = await readJsonSafe(meRes);
+        if (me.role === "DRIVER") {
+          localStorage.setItem("ettms_driver_token", authToken);
+          window.location.replace("/driver/");
+          return;
+        }
+        if (["SUPER_ADMIN", "COMPANY_ADMIN", "REGIONAL_MANAGER", "BRANCH_MANAGER", "DISPATCHER", "FINANCE_STAFF"].includes(me.role)) {
+          localStorage.setItem("ettms_admin_token", authToken);
+          window.location.replace("/admin-dashboard/");
+          return;
+        }
+        updateAdminVisibility(me.role);
+        document.getElementById("user-badge").textContent = `${me.full_name || me.email} (${me.role})`;
+        renderAvatar(me);
+        document.getElementById("profile-details").innerHTML =
+          `<strong>Name:</strong> ${esc(me.full_name)}<br>` +
+          `<strong>Email:</strong> ${esc(me.email)}<br>` +
+          `<strong>Phone:</strong> ${esc(me.phone_number)}<br>` +
+          `<strong>Role:</strong> ${esc(me.role)}<br>` +
+          `<strong>Language:</strong> ${esc(me.preferred_language)}`;
+      }
+      if (compRes.ok) {
+        const comps = await readJsonSafe(compRes);
+        const items = comps.results || comps;
+        document.getElementById("company-id").innerHTML = items.length
+          ? items.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")
+          : '<option value="">-- Run python manage.py seed_demo_data --</option>';
+      }
+      if (brRes.ok) {
+        const brs = await readJsonSafe(brRes);
+        allBranches = brs.results || brs;
+        filterBranches();
+      }
+      loadBookings();
+      loadPayments();
+    }
+
+    async function loadBookings() {
+      const res = await fetch("/api/v1/bookings/", { headers: headers() });
+      if (!res.ok) return;
+      const data = await readJsonSafe(res);
+      const items = data.results || data;
+      const tbody = document.getElementById("bookings-tbody");
+      tbody.innerHTML = items.length
+        ? items.map((b) => `
+            <tr>
+              <td><code>${esc(b.reference_code)}</code></td>
+              <td>${esc(b.service_type)}</td>
+              <td>${esc(b.pickup_address)} → ${esc(b.destination_address)}</td>
+              <td><span class="status-pill">${esc(b.status)}</span></td>
+              <td>${esc(b.estimated_fare_etb || b.contract_agreed_price_etb || "-")}</td>
+              <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-secondary" style="padding:4px 8px;font-size:0.78rem;" onclick="trackSavedBooking('${esc(b.id)}', '${esc(b.status)}')">Track</button>
+                ${b.service_type === "CONTRACT" && !b.contract_agreed_price_etb && ["REQUESTED", "QUOTED"].includes(b.status)
+                  ? `<button class="btn" style="padding:4px 8px;font-size:0.78rem;" onclick="proposeContractForBooking('${esc(b.id)}')">Propose Price</button>`
+                  : ""}
+                ${b.status === "COMPLETED"
+                  ? `<button class="btn" style="padding:4px 8px;font-size:0.78rem;" onclick="payBookingById('${esc(b.id)}')">Pay (Cash)</button>`
+                  : ""}
+                ${!["COMPLETED", "CANCELLED", "IN_PROGRESS"].includes(b.status)
+                  ? `<button class="btn btn-danger" style="padding:4px 8px;font-size:0.78rem;" onclick="cancelCustomerBooking('${esc(b.id)}')">Cancel</button>`
+                  : ""}
+              </td>
+            </tr>`).join("")
+        : '<tr><td colspan="6">No bookings saved yet.</td></tr>';
+    }
+
+    async function loadPayments() {
+      const res = await fetch("/api/v1/payments/", { headers: headers() });
+      if (!res.ok) return;
+      const data = await readJsonSafe(res);
+      const items = data.results || data;
+      const tbody = document.getElementById("payments-tbody");
+      tbody.innerHTML = items.length
+        ? items.map((p) => `
+            <tr>
+              <td>${esc(p.method)}</td>
+              <td>${esc(p.amount_etb)} ${esc(p.currency)}</td>
+              <td><span class="status-pill">${esc(p.status)}</span></td>
+              <td><code>${esc(p.external_reference || "-")}</code></td>
+              <td>${esc((p.created_at || "").slice(0, 19).replace("T", " "))}</td>
+            </tr>`).join("")
+        : '<tr><td colspan="5">No payments recorded yet.</td></tr>';
+    }
+
+    function trackSavedBooking(bookingId, statusText) {
+      activeBooking = { id: bookingId, status: statusText };
+      document.getElementById("trip-status").textContent = statusText;
+      document.getElementById("pay-btn").classList.toggle("hidden", statusText !== "COMPLETED");
+      showTab("book", document.querySelector(".nav-tab"));
+      connectTrackingSocket(bookingId);
+    }
+
+    async function estimateRoute() {
+      const box = document.getElementById("quote-box");
+      const errEl = document.getElementById("booking-error");
+      errEl.textContent = "";
+      const payload = {
+        pickup_latitude: document.getElementById("pickup-lat").value,
+        pickup_longitude: document.getElementById("pickup-lon").value,
+        destination_latitude: document.getElementById("dest-lat").value,
+        destination_longitude: document.getElementById("dest-lon").value,
+        company: document.getElementById("company-id").value || undefined,
+        branch: document.getElementById("branch-id").value || undefined,
+        vehicle_category: selectedCarType
+      };
+      const res = await fetch("/api/v1/locations/route-estimate/", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify(payload)
+      });
+      const data = await readJsonSafe(res);
+      if (!res.ok) {
+        errEl.textContent = formatApiError(data);
+        return;
+      }
+      if (Array.isArray(data.category_estimates)) {
+        categoryPriceMap = {};
+        data.category_estimates.forEach((item) => {
+          categoryPriceMap[item.code] = item.estimated_fare_etb;
+        });
+        renderCarTypes();
+      }
+      box.classList.remove("hidden");
+      box.innerHTML = `<strong>Distance:</strong> ${esc(data.distance_km)} km | <strong>Duration:</strong> ${esc(data.duration_minutes)} min | <strong>Car:</strong> ${esc(selectedCarType)} | <strong>Provider:</strong> ${esc(data.provider)}` +
+        (data.estimated_fare_etb ? `<br/><strong>Estimated Fare:</strong> ${esc(data.estimated_fare_etb)} ETB` : "");
+      if (data.geometry_geojson && data.geometry_geojson.coordinates) {
+        if (routeLine) map.removeLayer(routeLine);
+        const latlngs = data.geometry_geojson.coordinates.map(([lon, lat]) => [lat, lon]);
+        routeLine = L.polyline(latlngs, { color: "#073737", weight: 4 }).addTo(map);
+        map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+      }
+    }
+
+    async function createBooking() {
+      const errEl = document.getElementById("booking-error");
+      errEl.textContent = "";
+      const companyVal = document.getElementById("company-id").value;
+      const branchVal = document.getElementById("branch-id").value;
+      if (!companyVal || !branchVal) {
+        errEl.textContent = currentLang === "am"
+          ? "ታክሲ ከመጠየቅዎ በፊት እባክዎ የታክሲ ኩባንያ እና ቅርንጫፍ ይምረጡ።"
+          : "Please select an active taxi company and branch before requesting a taxi.";
+        return;
+      }
+      const payload = {
+        company: companyVal,
+        branch: branchVal,
+        service_type: document.getElementById("service-type").value,
+        vehicle_category: selectedCarType,
+        pickup_address: document.getElementById("pickup-addr").value,
+        pickup_latitude: document.getElementById("pickup-lat").value,
+        pickup_longitude: document.getElementById("pickup-lon").value,
+        destination_address: document.getElementById("dest-addr").value,
+        destination_latitude: document.getElementById("dest-lat").value,
+        destination_longitude: document.getElementById("dest-lon").value,
+        requested_pickup_time: new Date().toISOString(),
+        passenger_count: 1
+      };
+      const res = await fetch("/api/v1/bookings/", { method: "POST", headers: headers(), body: JSON.stringify(payload) });
+      const data = await readJsonSafe(res);
+      if (!res.ok) {
+        errEl.textContent = formatApiError(data);
+        return;
+      }
+      activeBooking = data;
+      let canConfirm = true;
+      if (payload.service_type === "RIDE_HAILING") {
+        const qRes = await fetch(`/api/v1/bookings/${data.id}/quote-ride-hailing/`, {
+          method: "POST",
+          headers: headers(),
+          body: JSON.stringify({})
+        });
+        const qData = await readJsonSafe(qRes);
+        if (qRes.ok) {
+          activeBooking = qData;
+        } else {
+          errEl.textContent = formatApiError(qData);
+          canConfirm = false;
+        }
+      } else if (payload.service_type === "CONTRACT") {
+        canConfirm = false;
+        const proposed = Number(document.getElementById("contract-price-input").value || 0);
+        if (proposed > 0) {
+          const pRes = await fetch(`/api/v1/bookings/${data.id}/propose-contract/`, {
+            method: "POST",
+            headers: headers(),
+            body: JSON.stringify({ agreed_price_etb: proposed.toFixed(2) })
+          });
+          const pData = await readJsonSafe(pRes);
+          if (pRes.ok) {
+            activeBooking = pData;
+            errEl.textContent = "Contract price proposed. Awaiting operator confirmation.";
+          } else {
+            errEl.textContent = formatApiError(pData);
+          }
+        } else {
+          errEl.textContent = "Contract booking created. Enter a proposed contract price for operator review.";
+        }
+      }
+      document.getElementById("trip-status").textContent = activeBooking.status;
+      document.getElementById("confirm-btn").classList.toggle("hidden", !canConfirm);
+      document.getElementById("pay-btn").classList.add("hidden");
+      connectTrackingSocket(activeBooking.id);
+      loadBookings();
+    }
+
+    async function confirmActiveBooking() {
+      if (!activeBooking) return;
+      const errEl = document.getElementById("booking-error");
+      errEl.textContent = "";
+      const res = await fetch(`/api/v1/bookings/${activeBooking.id}/confirm/`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({})
+      });
+      const data = await readJsonSafe(res);
+      if (!res.ok) {
+        errEl.textContent = formatApiError(data);
+        return;
+      }
+      activeBooking = data;
+      document.getElementById("trip-status").textContent = activeBooking.status;
+      document.getElementById("confirm-btn").classList.add("hidden");
+      document.getElementById("pay-btn").classList.toggle("hidden", activeBooking.status !== "COMPLETED");
+      loadBookings();
+    }
+
+    function toggleContractInput() {
+      const wrap = document.getElementById("contract-price-wrap");
+      if (wrap) {
+        wrap.classList.toggle("hidden", document.getElementById("service-type").value !== "CONTRACT");
+      }
+    }
+
+    async function proposeContractForBooking(bookingId) {
+      const priceStr = prompt("Enter proposed contract price in ETB (e.g. 450.00):");
+      if (!priceStr) return;
+      const price = Number(priceStr);
+      if (!(price > 0)) { alert("Please enter a valid positive ETB amount."); return; }
+      const propRes = await fetch(`/api/v1/bookings/${bookingId}/propose-contract/`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ agreed_price_etb: price.toFixed(2) })
+      });
+      const data = await readJsonSafe(propRes);
+      if (!propRes.ok) { alert(formatApiError(data)); return; }
+      alert("Contract price proposed. Awaiting operator confirmation.");
+      loadBookings();
+    }
+
+    async function cancelCustomerBooking(bookingId) {
+      const res = await fetch(`/api/v1/bookings/${bookingId}/cancel/`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ reason: "Cancelled by customer in web app." })
+      });
+      if (!res.ok) {
+        const err = await readJsonSafe(res);
+        alert(formatApiError(err));
+        return;
+      }
+      loadBookings();
+    }
+
+    async function payBookingById(bookingId) {
+      const res = await fetch("/api/v1/payments/initiate/", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({
+          booking: bookingId,
+          method: "CASH",
+          idempotency_key: `web-cash-${bookingId}`
+        })
+      });
+      const data = await readJsonSafe(res);
+      if (!res.ok) {
+        appendLog(`Payment blocked: ${formatApiError(data)}`);
+        return;
+      }
+      appendLog(`Payment ${data.status}: ${data.amount_etb} ETB (${data.external_reference || ""})`);
+      loadPayments();
+    }
+
+    async function payActiveBooking() {
+      if (!activeBooking) return;
+      await payBookingById(activeBooking.id);
+    }
+
+    function connectTrackingSocket(bookingId) {
+      if (ws) ws.close();
+      const proto = window.location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(
+        `${proto}://${window.location.host}/ws/trips/${encodeURIComponent(bookingId)}/`,
+        ["ettms-auth", `token.${authToken}`]
+      );
+      ws.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          appendLog(`${msg.event}: ${JSON.stringify(msg)}`);
+          if (msg.event === "booking_status" && msg.status) {
+            document.getElementById("trip-status").textContent = msg.status;
+            document.getElementById("pay-btn").classList.toggle("hidden", msg.status !== "COMPLETED");
+            loadBookings();
+          }
+          if (msg.event === "driver_location" && msg.latitude && msg.longitude && map) {
+            const lat = parseFloat(msg.latitude);
+            const lng = parseFloat(msg.longitude);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+            const pos = [lat, lng];
+            if (!driverMarker) {
+              driverMarker = L.marker(pos).addTo(map).bindPopup("Driver");
+            } else {
+              driverMarker.setLatLng(pos);
+            }
+          }
+        } catch (_) {}
+      };
+      ws.onerror = () => appendLog("Live tracking connection error.");
+      ws.onclose = (evt) => {
+        if (evt.code !== 1000 && evt.code !== 1005) {
+          appendLog(`Live tracking disconnected (code ${evt.code}).`);
+        }
+      };
+    }
+
+    function appendLog(text) {
+      const el = document.getElementById("ws-log");
+      const line = document.createElement("div");
+      line.textContent = String(text ?? "");
+      el.prepend(line);
+      while (el.children.length > 50) {
+        el.removeChild(el.lastChild);
+      }
+    }
+
+    setLang(currentLang);
+    if (authToken) {
+      showAppScreen();
+    } else {
+      showAuthScreen();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+{% extends "admin/base.html" %}
+{% load i18n %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | ETTMS Admin{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  :root {
+    --primary: #073737;
+    --secondary: #0c4d4d;
+    --accent: #FDFFD4;
+    --primary-fg: #FDFFD4;
+    --body-bg: #fcfde8;
+    --body-fg: #073737;
+    --header-bg: #073737;
+    --header-color: #FDFFD4;
+    --header-link-color: #FDFFD4;
+    --breadcrumbs-bg: #0c4d4d;
+    --breadcrumbs-fg: #FDFFD4;
+    --breadcrumbs-link-fg: #FDFFD4;
+    --link-fg: #073737;
+    --link-hover-color: #0e5a5a;
+    --button-bg: #073737;
+    --button-hover-bg: #0c4d4d;
+    --default-button-bg: #073737;
+    --default-button-hover-bg: #0c4d4d;
+    --selected-row: #f3f7b9;
+    --darkened-bg: #f6f9cb;
+    --hairline-color: #d6dbb0;
+    --border-color: #c8cea0;
+  }
+  #header {
+    background: #073737 !important;
+    color: #FDFFD4 !important;
+    border-bottom: 3px solid #FDFFD4;
+  }
+  #branding h1, #branding h1 a:link, #branding h1 a:visited {
+    color: #FDFFD4 !important;
+    font-weight: 700;
+  }
+  .ettms-admin-links {
+    display: inline-flex;
+    gap: 10px;
+    margin-left: 16px;
+    vertical-align: middle;
+  }
+  .ettms-admin-links a {
+    background: #FDFFD4;
+    color: #073737 !important;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .module h2, .module caption, .inline-group h2 {
+    background: #073737 !important;
+    color: #FDFFD4 !important;
+  }
+  div.breadcrumbs {
+    background: #0c4d4d !important;
+    color: #FDFFD4 !important;
+  }
+</style>
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}">ETTMS Administration / የታክሲ አስተዳደር</a>
+  <span class="ettms-admin-links">
+    <a href="/admin-dashboard/">System Health &amp; Stats</a>
+    <a href="/driver/">Driver App</a>
+    <a href="/app/">Customer App</a>
+    <a href="/api/docs/">API Docs</a>
+  </span>
+</div>
+{% endblock %}

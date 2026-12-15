@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ETTMS Admin Dashboard — System Health, Fleet & Statistics</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --matt: #FDFFD4;
+      --matt-soft: #F7F9C8;
+      --shrub: #073737;
+      --shrub-light: #0D5252;
+      --text: #073737;
+      --muted: #3A5A5A;
+      --card: #FFFFFF;
+      --border: #D9DEC0;
+      --danger: #B42318;
+      --ok: #0E6B47;
+      --warn: #B54708;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Ethiopic", sans-serif;
+      background: var(--matt);
+      color: var(--text);
+    }
+    header {
+      background: var(--shrub);
+      color: var(--matt);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(7, 55, 55, 0.22);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: var(--matt); color: var(--shrub);
+      font-weight: 800; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 1.1rem; color: var(--matt); }
+    .brand-sub { font-size: 0.78rem; color: #D7E5C8; margin-top: 2px; }
+    .avatar-circle {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: var(--matt); color: var(--shrub);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.9rem; overflow: hidden;
+      border: 2px solid var(--matt); flex-shrink: 0;
+    }
+    .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .nav-link {
+      color: var(--matt); text-decoration: none; font-weight: 600; font-size: 0.86rem;
+      padding: 7px 11px; border-radius: 8px; border: 1px solid rgba(253, 255, 212, 0.35);
+      background: rgba(253, 255, 212, 0.08);
+    }
+    .nav-link:hover { background: rgba(253, 255, 212, 0.2); }
+    .lang-select {
+      background: var(--matt); color: var(--shrub); border: none; border-radius: 8px;
+      padding: 7px 12px; font-weight: 700; cursor: pointer; font-size: 0.86rem;
+    }
+    .page-container { max-width: 1260px; margin: 22px auto; padding: 0 16px 40px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px; box-shadow: 0 4px 16px rgba(7, 55, 55, 0.06); margin-bottom: 18px;
+      overflow-x: auto;
+    }
+    .auth-card { max-width: 440px; margin: 48px auto; }
+    h2 {
+      margin: 0 0 14px; font-size: 1.08rem; color: var(--shrub);
+      border-bottom: 1px solid var(--border); padding-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    label { display: block; font-size: 0.84rem; font-weight: 600; margin-top: 10px; color: var(--shrub); }
+    input {
+      width: 100%; padding: 10px 12px; margin-top: 4px;
+      border: 1px solid var(--border); border-radius: 8px; font-size: 0.94rem;
+      background: #FCFFF4; color: var(--text);
+    }
+    .btn {
+      background: var(--shrub); color: var(--matt); border: none; border-radius: 8px;
+      padding: 8px 13px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { background: var(--shrub-light); }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .btn-secondary { background: var(--matt); color: var(--shrub); border: 1.5px solid var(--shrub); }
+    .btn-secondary:hover { background: var(--matt-soft); }
+    .btn-ok { background: var(--ok); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .hidden { display: none !important; }
+
+    .health-banner {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      background: var(--shrub); color: var(--matt); border-radius: 14px; padding: 16px 20px;
+      margin-bottom: 18px; box-shadow: 0 4px 16px rgba(7, 55, 55, 0.14);
+    }
+    .health-title { font-size: 1.12rem; font-weight: 800; margin: 0; }
+    .health-meta { font-size: 0.82rem; color: #D7E5C8; margin-top: 4px; }
+    .status-pill {
+      display: inline-block; padding: 4px 11px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 800; letter-spacing: 0.03em;
+    }
+    .pill-ok { background: #DCFCE7; color: #0E6B47; }
+    .pill-warn { background: #FEF3C7; color: #92400E; }
+    .pill-err { background: #FEE2E2; color: #991B1B; }
+
+    .checks-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px;
+      margin-bottom: 18px;
+    }
+    .check-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .check-label { font-size: 0.84rem; color: var(--muted); font-weight: 600; }
+    .check-val { font-size: 0.96rem; font-weight: 800; color: var(--shrub); margin-top: 3px; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--border); border-left: 5px solid var(--shrub);
+      border-radius: 12px; padding: 15px 16px;
+      box-shadow: 0 2px 10px rgba(7, 55, 55, 0.05);
+    }
+    .kpi-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-value { font-size: 1.55rem; font-weight: 800; color: var(--shrub); margin: 6px 0 2px; }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    #fleet-map { height: 340px; width: 100%; border-radius: 12px; border: 1px solid var(--border); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--shrub); font-weight: 700; background: #F9FBE7; }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+    .msg-error { color: var(--danger); font-size: 0.88rem; margin-top: 8px; font-weight: 600; }
+    .empty-note { color: var(--muted); font-size: 0.86rem; padding: 10px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge">ET</div>
+      <div id="header-avatar" class="avatar-circle hidden">AD</div>
+      <div>
+        <h1 data-i18n="app_title">ETTMS Admin & System Health</h1>
+        <div id="user-subtitle" class="brand-sub" data-i18n="app_subtitle">Operations, Fleet, Revenue & Live Diagnostics</div>
+      </div>
+    </div>
+    <div class="controls">
+      <a id="nav-api-docs" class="nav-link hidden" href="/api/docs/" target="_blank" data-i18n="nav_api_docs">API Docs</a>
+      <a id="nav-django-admin" class="nav-link hidden" href="/admin/" target="_blank" data-i18n="nav_django_admin">Django Admin</a>
+      <a id="nav-driver-app" class="nav-link hidden" href="/driver/" data-i18n="nav_driver_app">Driver App</a>
+      <select id="lang-select" class="lang-select" onchange="setLanguage(this.value)" aria-label="Language">
+        <option value="en">🌐 English</option>
+        <option value="am">🌐 አማርኛ</option>
+      </select>
+      <button id="refresh-btn" class="btn btn-secondary hidden" onclick="loadAllStats()" data-i18n="btn_refresh">Refresh</button>
+      <button id="logout-btn" class="btn btn-danger hidden" onclick="logout()" data-i18n="btn_sign_out">Sign Out</button>
+    </div>
+  </header>
+
+  <div class="page-container">
+    <!-- Admin Login Screen -->
+    <div id="auth-section" class="card auth-card">
+      <h2 data-i18n="login_title">Admin & Operations Sign In</h2>
+      <p style="font-size:0.88rem;color:var(--muted);margin-top:0;" data-i18n="login_desc">
+        Sign in with your administrator, dispatcher, or finance account to monitor system health, approve drivers, track fleet GPS, and view revenue reports.
+      </p>
+      <label data-i18n="label_email">Email</label>
+      <input id="login-email" type="email" placeholder="superadmin@ettms-demo.example" />
+      <label data-i18n="label_password">Password</label>
+      <input id="login-password" type="password" placeholder="••••••••" />
+      <div style="margin-top:16px;">
+        <button class="btn" style="width:100%;justify-content:center;" onclick="login()" data-i18n="btn_sign_in">Sign In to Admin Dashboard</button>
+      </div>
+      <div id="auth-error" class="msg-error"></div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboard-section" class="hidden">
+      <div class="health-banner">
+        <div>
+          <div class="health-title" data-i18n="health_banner_title">System Health & Live Telemetry</div>
+          <div class="health-meta">
+            <span data-i18n="last_updated">Last updated:</span> <span id="last-updated-time">—</span>
+            · <span data-i18n="auto_refresh_note">Auto-refreshes every 30s</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="overall-health-pill" class="status-pill pill-ok">CHECKING...</span>
+        </div>
+      </div>
+
+      <!-- Infrastructure Checks -->
+      <div class="checks-grid">
+        <div class="check-card">
+          <div>
+            <div class="check-label" data-i18n="chk_database">Database</div>
+            <div id="chk-db-val" class="check-val">—</div>
+          </div>
+          <span id="chk-db-pill" class="status-pill pill-ok">—</span>
+        </div>
+        <div class="check-card">
+          <div>
+            <div class="check-label" data-i18n="chk_cache">Cache</div>
+            <div id="chk-cache-val" class="check-val">—</div>
+          </div>
+          <span id="chk-cache-pill" class="status-pill pill-ok">—</span>
+        </div>
+        <div class="check-card">
+          <div>
+            <div class="check-label" data-i18n="chk_routing">Routing Engine</div>
+            <div id="chk-routing-val" class="check-val">—</div>
+          </div>
+          <span class="status-pill pill-ok">ACTIVE</span>
+        </div>
+        <div class="check-card">
+          <div>
+            <div class="check-label" data-i18n="chk_ws">WebSockets (Channels)</div>
+            <div id="chk-ws-val" class="check-val">—</div>
+          </div>
+          <span id="chk-ws-pill" class="status-pill pill-warn">—</span>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpi_gross_rev">Gross Revenue (ETB)</div>
+          <div id="kpi-gross-etb" class="kpi-value">0.00</div>
+          <div class="kpi-sub"><span data-i18n="kpi_net_rev">Net:</span> <span id="kpi-net-etb">0.00</span> ETB</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpi_trips">Completed Trips</div>
+          <div id="kpi-trips-completed" class="kpi-value">0</div>
+          <div class="kpi-sub"><span data-i18n="kpi_trips_active">Active now:</span> <span id="kpi-trips-active">0</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpi_drivers">Online Drivers</div>
+          <div id="kpi-drivers-online" class="kpi-value">0</div>
+          <div class="kpi-sub"><span data-i18n="kpi_total_drivers">Total active:</span> <span id="kpi-drivers-total">0</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpi_vehicles">Active Vehicles</div>
+          <div id="kpi-vehicles-active" class="kpi-value">0</div>
+          <div class="kpi-sub"><span data-i18n="kpi_bookings_total">Total bookings:</span> <span id="kpi-bookings-total">0</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpi_orgs">Companies</div>
+          <div id="kpi-companies" class="kpi-value">0</div>
+          <div class="kpi-sub"><span data-i18n="kpi_branches">Branches:</span> <span id="kpi-branches">0</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpi_governance">Audit Events</div>
+          <div id="kpi-audit-count" class="kpi-value">0</div>
+          <div class="kpi-sub"><span data-i18n="kpi_fare_adj">Fare adjustments:</span> <span id="kpi-fare-adj">0</span></div>
+        </div>
+      </div>
+
+      <!-- Live Fleet Tracking Map (Objective 8) -->
+      <div class="card">
+        <h2>
+          <span data-i18n="sec_live_map">Live Driver GPS Tracking Map</span>
+          <span style="display:flex;gap:6px;">
+            <button class="btn btn-secondary btn-sm" onclick="setMapLayer('street')" data-i18n="btn_street">Street</button>
+            <button class="btn btn-secondary btn-sm" onclick="setMapLayer('satellite')" data-i18n="btn_satellite">Satellite + Labels</button>
+          </span>
+        </h2>
+        <div id="fleet-map"></div>
+      </div>
+
+      <!-- Driver Approvals & Management (Objective 6) -->
+      <div class="card">
+        <h2>
+          <span data-i18n="sec_driver_approvals">Driver Approvals &amp; Management</span>
+          <a class="btn btn-secondary btn-sm" href="/admin/drivers/driverprofile/" target="_blank" data-i18n="btn_manage_admin">Open in Django Admin</a>
+        </h2>
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="col_driver">Driver</th>
+              <th data-i18n="col_branch">Company / Branch</th>
+              <th data-i18n="col_license">License</th>
+              <th data-i18n="col_approval">Approval</th>
+              <th data-i18n="col_duty">Duty</th>
+              <th class="num" data-i18n="col_actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-drivers-mgmt"></tbody>
+        </table>
+      </div>
+
+      <!-- Companies, Branches & Fleet Vehicles (Objective 7) -->
+      <div class="grid-2">
+        <div class="card">
+          <h2>
+            <span data-i18n="sec_companies_branches">Companies &amp; Branches</span>
+            <a class="btn btn-secondary btn-sm" href="/admin/organizations/" target="_blank" data-i18n="btn_manage_admin">Manage</a>
+          </h2>
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="col_company">Company</th>
+                <th data-i18n="col_code">Code</th>
+                <th data-i18n="col_status">Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-companies"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span data-i18n="sec_vehicles_fleet">Fleet Vehicles</span>
+            <a class="btn btn-secondary btn-sm" href="/admin/vehicles/vehicle/" target="_blank" data-i18n="btn_manage_admin">Manage</a>
+          </h2>
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="col_plate">Plate Number</th>
+                <th data-i18n="col_category">Category</th>
+                <th data-i18n="col_status">Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-vehicles-list"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Revenue & Service Breakdown (Objectives 9 & 10) -->
+      <div class="grid-2">
+        <div class="card">
+          <h2>
+            <span data-i18n="sec_revenue_service">Revenue by Service Type</span>
+            <button class="btn btn-secondary btn-sm" onclick="downloadRevenueCsv()" data-i18n="btn_export_csv">Export CSV</button>
+          </h2>
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="col_service_type">Service Type</th>
+                <th class="num" data-i18n="col_trips">Trips</th>
+                <th class="num" data-i18n="col_gross_etb">Gross Fare (ETB)</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-revenue-service"></tbody>
+          </table>
+          <div style="margin-top:12px;font-size:0.84rem;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap;">
+            <span><strong data-i18n="lbl_paid">Paid:</strong> <span id="rev-paid">0.00</span> ETB</span>
+            <span><strong data-i18n="lbl_refunded">Refunded:</strong> <span id="rev-refunded">0.00</span> ETB</span>
+            <span><strong data-i18n="lbl_outstanding">Outstanding:</strong> <span id="rev-outstanding">0.00</span> ETB</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 data-i18n="sec_bookings_trips_status">Bookings & Trips by Status</h2>
+          <div class="grid-2" style="gap:12px;">
+            <div>
+              <div style="font-size:0.82rem;font-weight:700;color:var(--muted);margin-bottom:6px;" data-i18n="sub_bookings">Bookings</div>
+              <table>
+                <thead><tr><th data-i18n="col_status">Status</th><th class="num" data-i18n="col_count">Count</th></tr></thead>
+                <tbody id="tbl-bookings-status"></tbody>
+              </table>
+            </div>
+            <div>
+              <div style="font-size:0.82rem;font-weight:700;color:var(--muted);margin-bottom:6px;" data-i18n="sub_trips">Trips</div>
+              <table>
+                <thead><tr><th data-i18n="col_status">Status</th><th class="num" data-i18n="col_count">Count</th></tr></thead>
+                <tbody id="tbl-trips-status"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Driver & Vehicle Activity -->
+      <div class="grid-2">
+        <div class="card">
+          <h2 data-i18n="sec_driver_activity">Top Driver Activity</h2>
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="col_driver">Driver</th>
+                <th class="num" data-i18n="col_trips">Trips</th>
+                <th class="num" data-i18n="col_distance_km">Distance (km)</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-driver-activity"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2 data-i18n="sec_vehicle_util">Vehicle Utilization</h2>
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="col_plate">Plate Number</th>
+                <th class="num" data-i18n="col_trips">Trips</th>
+                <th class="num" data-i18n="col_distance_km">Distance (km)</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-vehicle-util"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Recent Audit Logs (Objective 11) -->
+      <div class="card">
+        <h2 data-i18n="sec_audit_logs">Recent System Audit Events</h2>
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="col_time">Timestamp</th>
+              <th data-i18n="col_actor">Actor</th>
+              <th data-i18n="col_action">Action</th>
+              <th data-i18n="col_target">Target</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-audit-logs"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const I18N = {
+      en: {
+        app_title: "ETTMS Admin & System Health",
+        app_subtitle: "Operations, Fleet, Revenue & Live Diagnostics",
+        nav_api_docs: "API Docs",
+        nav_django_admin: "Django Admin",
+        nav_driver_app: "Driver App",
+        btn_refresh: "Refresh",
+        btn_sign_out: "Sign Out",
+        login_title: "Admin & Operations Sign In",
+        login_desc: "Sign in with your administrator, dispatcher, or finance account to monitor system health, approve drivers, track fleet GPS, and view revenue reports.",
+        label_email: "Email",
+        label_password: "Password",
+        btn_sign_in: "Sign In to Admin Dashboard",
+        health_banner_title: "System Health & Live Telemetry",
+        last_updated: "Last updated:",
+        auto_refresh_note: "Auto-refreshes every 30s",
+        chk_database: "Database",
+        chk_cache: "Cache",
+        chk_routing: "Routing Engine",
+        chk_ws: "WebSockets (Channels)",
+        kpi_gross_rev: "Gross Revenue (ETB)",
+        kpi_net_rev: "Net:",
+        kpi_trips: "Completed Trips",
+        kpi_trips_active: "Active now:",
+        kpi_drivers: "Online Drivers",
+        kpi_total_drivers: "Total active:",
+        kpi_vehicles: "Active Vehicles",
+        kpi_bookings_total: "Total bookings:",
+        kpi_orgs: "Companies",
+        kpi_branches: "Branches:",
+        kpi_governance: "Audit Events",
+        kpi_fare_adj: "Fare adjustments:",
+        sec_live_map: "Live Driver GPS Tracking Map",
+        btn_street: "Street",
+        btn_satellite: "Satellite + Labels",
+        sec_driver_approvals: "Driver Approvals & Management",
+        btn_manage_admin: "Manage in Admin",
+        col_branch: "Company / Branch",
+        col_license: "License",
+        col_approval: "Approval",
+        col_duty: "Duty",
+        col_actions: "Actions",
+        sec_companies_branches: "Companies & Branches",
+        col_company: "Company",
+        col_code: "Code",
+        sec_vehicles_fleet: "Fleet Vehicles",
+        col_category: "Category",
+        sec_revenue_service: "Revenue by Service Type",
+        btn_export_csv: "Export CSV",
+        col_service_type: "Service Type",
+        col_trips: "Trips",
+        col_gross_etb: "Gross Fare (ETB)",
+        lbl_paid: "Paid:",
+        lbl_refunded: "Refunded:",
+        lbl_outstanding: "Outstanding:",
+        sec_bookings_trips_status: "Bookings & Trips by Status",
+        sub_bookings: "Bookings",
+        sub_trips: "Trips",
+        col_status: "Status",
+        col_count: "Count",
+        sec_driver_activity: "Top Driver Activity",
+        col_driver: "Driver",
+        col_distance_km: "Distance (km)",
+        sec_vehicle_util: "Vehicle Utilization",
+        col_plate: "Plate Number",
+        sec_audit_logs: "Recent System Audit Events",
+        col_time: "Timestamp",
+        col_actor: "Actor",
+        col_action: "Action",
+        col_target: "Target",
+        no_data: "No records yet.",
+        audit_restricted: "Audit log access requires an Admin role."
+      },
+      am: {
+        app_title: "የETTMS አስተዳዳሪ እና የስርዓት ጤና",
+        app_subtitle: "የአሠራር፣ የተሽከርካሪ፣ የገቢ እና የቀጥታ ሁኔታ",
+        nav_api_docs: "API ሰነድ",
+        nav_django_admin: "Django አስተዳዳሪ",
+        nav_driver_app: "የአሽከርካሪ መተግበሪያ",
+        btn_refresh: "አድስ",
+        btn_sign_out: "ውጣ",
+        login_title: "የአስተዳዳሪ መግቢያ",
+        login_desc: "የስርዓቱን ጤና ለማየት፣ አሽከርካሪዎችን ለማጽደቅ እና ሪፖርቶችን ለመከታተል በአስተዳዳሪ መለያዎ ይግቡ።",
+        label_email: "ኢሜይል",
+        label_password: "የይለፍ ቃል",
+        btn_sign_in: "ወደ አስተዳዳሪ ዳሽቦርድ ግባ",
+        health_banner_title: "የስርዓት ጤና እና የቀጥታ መረጃ",
+        last_updated: "መጨረሻ የታደሰው:",
+        auto_refresh_note: "በየ30 ሰከንዱ በራሱ ይታደሳል",
+        chk_database: "ዳታቤዝ (Database)",
+        chk_cache: "ካሽ (Cache)",
+        chk_routing: "የመንገድ ስሌት",
+        chk_ws: "ዌብሶኬት (Channels)",
+        kpi_gross_rev: "ጠቅላላ ገቢ (ብር)",
+        kpi_net_rev: "የተጣራ:",
+        kpi_trips: "የተጠናቀቁ ጉዞዎች",
+        kpi_trips_active: "በሂደት ላይ:",
+        kpi_drivers: "መስመር ላይ ያሉ አሽከርካሪዎች",
+        kpi_total_drivers: "ጠቅላላ ንቁ:",
+        kpi_vehicles: "ንቁ ተሽከርካሪዎች",
+        kpi_bookings_total: "ጠቅላላ ትዕዛዞች:",
+        kpi_orgs: "ኩባንያዎች",
+        kpi_branches: "ቅርንጫፎች:",
+        kpi_governance: "የኦዲት መዝገቦች",
+        kpi_fare_adj: "የታሪፍ ማስተካከያ:",
+        sec_live_map: "የቀጥታ የአሽከርካሪ ጂፒኤስ ካርታ",
+        btn_street: "መንገድ",
+        btn_satellite: "ሳተላይት + ስሞች",
+        sec_driver_approvals: "የአሽከርካሪ ማጽደቅ እና አስተዳደር",
+        btn_manage_admin: "በአስተዳዳሪ ክፈት",
+        col_branch: "ኩባንያ / ቅርንጫፍ",
+        col_license: "መንጃ ፈቃድ",
+        col_approval: "ማጽደቅ",
+        col_duty: "ሁኔታ",
+        col_actions: "ድርጊቶች",
+        sec_companies_branches: "ኩባንያዎች እና ቅርንጫፎች",
+        col_company: "ኩባንያ",
+        col_code: "ኮድ",
+        sec_vehicles_fleet: "የተሽከርካሪዎች ዝርዝር",
+        col_category: "ዓይነት",
+        sec_revenue_service: "ገቢ በአገልግሎት ዓይነት",
+        btn_export_csv: "CSV አውርድ",
+        col_service_type: "የአገልግሎት ዓይነት",
+        col_trips: "ጉዞዎች",
+        col_gross_etb: "ጠቅላላ ሂሳብ (ብር)",
+        lbl_paid: "የተከፈለ:",
+        lbl_refunded: "ተመላሽ:",
+        lbl_outstanding: "ቀሪ:",
+        sec_bookings_trips_status: "ትዕዛዞች እና ጉዞዎች በሁኔታ",
+        sub_bookings: "ትዕዛዞች",
+        sub_trips: "ጉዞዎች",
+        col_status: "ሁኔታ",
+        col_count: "ብዛት",
+        sec_driver_activity: "ከፍተኛ የአሽከርካሪ እንቅስቃሴ",
+        col_driver: "አሽከርካሪ",
+        col_distance_km: "ርቀት (ኪ.ሜ)",
+        sec_vehicle_util: "የተሽከርካሪ አጠቃቀም",
+        col_plate: "የሰሌዳ ቁጥር",
+        sec_audit_logs: "የቅርብ ጊዜ የስርዓት ኦዲት መዝገቦች",
+        col_time: "ሰዓት",
+        col_actor: "ተጠቃሚ",
+        col_action: "ድርጊት",
+        col_target: "ዒላማ",
+        no_data: "እስካሁን ምንም መረጃ የለም።",
+        audit_restricted: "የኦዲት መዝገብ ለማየት የአስተዳዳሪ ፈቃድ ያስፈልጋል።"
+      }
+    };
+
+    const ADMIN_ROLES = [
+      "SUPER_ADMIN", "COMPANY_ADMIN", "REGIONAL_MANAGER",
+      "BRANCH_MANAGER", "DISPATCHER", "FINANCE_STAFF"
+    ];
+    const MANAGER_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "REGIONAL_MANAGER", "BRANCH_MANAGER"];
+
+    let currentLang = localStorage.getItem("ettms_lang") || "en";
+    let authToken = localStorage.getItem("ettms_admin_token") || "";
+    let currentUserRole = "";
+    let currentCompanyId = "";
+    let refreshTimer = null;
+    let dispatchWs = null;
+
+    let fleetMap = null;
+    let streetLayer = null;
+    let satLayer = null;
+    let satLabelsLayer = null;
+    let driverMarkersLayer = null;
+    let liveDriverMarkers = {};
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+    }
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem("ettms_lang", lang);
+      document.getElementById("lang-select").value = lang;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        el.textContent = t(el.getAttribute("data-i18n"));
+      });
+    }
+
+    function initFleetMap() {
+      if (fleetMap || typeof L === "undefined") return;
+      fleetMap = L.map("fleet-map").setView([9.0192, 38.7525], 12);
+      streetLayer = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 19, attribution: "Esri" }
+      );
+      satLayer = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 19, attribution: "Esri" }
+      );
+      satLabelsLayer = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 19, attribution: "Esri Labels" }
+      );
+      streetLayer.addTo(fleetMap);
+      driverMarkersLayer = L.layerGroup().addTo(fleetMap);
+    }
+
+    function setMapLayer(mode) {
+      if (!fleetMap) return;
+      if (mode === "satellite") {
+        fleetMap.removeLayer(streetLayer);
+        satLayer.addTo(fleetMap);
+        satLabelsLayer.addTo(fleetMap);
+      } else {
+        fleetMap.removeLayer(satLayer);
+        fleetMap.removeLayer(satLabelsLayer);
+        streetLayer.addTo(fleetMap);
+      }
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (authToken) headers["Authorization"] = `Token ${authToken}`;
+      if (options.body && !(options.body instanceof FormData) && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+      const res = await fetch(url, { ...options, headers });
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) {
+        const msg = (data && (data.detail || data.error)) || `HTTP ${res.status}`;
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    function safeMediaUrl(url) {
+      if (!url) return "";
+      const s = String(url).trim();
+      return (s.startsWith("/") || s.startsWith("https://") || s.startsWith("http://")) ? esc(s) : "";
+    }
+
+    function renderAvatar(me) {
+      const el = document.getElementById("header-avatar");
+      el.classList.remove("hidden");
+      const picUrl = safeMediaUrl(me.profile_picture_url);
+      if (picUrl) {
+        el.innerHTML = `<img src="${picUrl}" alt="avatar" />`;
+      } else {
+        const initials = (me.full_name || me.email || "AD").slice(0, 2).toUpperCase();
+        el.textContent = initials;
+      }
+    }
+
+    function setNavVisibility(role) {
+      const isAdmin = MANAGER_ROLES.includes(role);
+      document.getElementById("nav-api-docs").classList.toggle("hidden", !isAdmin);
+      document.getElementById("nav-django-admin").classList.toggle("hidden", !["SUPER_ADMIN", "COMPANY_ADMIN"].includes(role));
+      document.getElementById("nav-driver-app").classList.toggle("hidden", role !== "SUPER_ADMIN");
+    }
+
+    async function login() {
+      const email = document.getElementById("login-email").value.trim();
+      const password = document.getElementById("login-password").value;
+      const errEl = document.getElementById("auth-error");
+      errEl.textContent = "";
+      try {
+        const data = await apiFetch("/api/v1/auth/login/", {
+          method: "POST",
+          body: JSON.stringify({ email, password })
+        });
+        authToken = data.token;
+        localStorage.setItem("ettms_admin_token", authToken);
+        await bootSession();
+      } catch (e) {
+        errEl.textContent = e.message || "Sign in failed.";
+      }
+    }
+
+    async function logout() {
+      if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+      if (dispatchWs) { dispatchWs.close(); dispatchWs = null; }
+      if (authToken) {
+        await fetch("/api/v1/auth/logout/", {
+          method: "POST",
+          headers: { Authorization: `Token ${authToken}` }
+        }).catch(() => {});
+      }
+      localStorage.removeItem("ettms_admin_token");
+      authToken = "";
+      currentUserRole = "";
+      currentCompanyId = "";
+      liveDriverMarkers = {};
+      if (driverMarkersLayer) driverMarkersLayer.clearLayers();
+      document.getElementById("dashboard-section").classList.add("hidden");
+      document.getElementById("auth-section").classList.remove("hidden");
+      document.getElementById("logout-btn").classList.add("hidden");
+      document.getElementById("refresh-btn").classList.add("hidden");
+      document.getElementById("header-avatar").classList.add("hidden");
+      document.getElementById("nav-api-docs").classList.add("hidden");
+      document.getElementById("nav-django-admin").classList.add("hidden");
+      document.getElementById("nav-driver-app").classList.add("hidden");
+    }
+
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, (c) => (
+        { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]
+      ));
+    }
+
+    function pillClass(status) {
+      if (["APPROVED", "ACTIVE", "AVAILABLE", "OK", "HEALTHY"].includes(status)) return "pill-ok";
+      if (["PENDING", "ASSIGNED", "ON_TRIP", "MAINTENANCE"].includes(status)) return "pill-warn";
+      return "pill-err";
+    }
+
+    function renderRows(tbodyId, rowsHtml, colspan) {
+      const tbody = document.getElementById(tbodyId);
+      tbody.innerHTML = rowsHtml || `<tr><td colspan="${colspan}" class="empty-note">${esc(t("no_data"))}</td></tr>`;
+    }
+
+    async function driverAction(driverId, action) {
+      try {
+        await apiFetch(`/api/v1/drivers/${driverId}/${action}/`, { method: "POST" });
+        await loadAllStats();
+      } catch (e) {
+        alert(e.message || `Could not ${action} driver.`);
+      }
+    }
+
+    async function loadAllStats() {
+      if (!authToken) return;
+      try {
+        const [health, revenue, ops] = await Promise.all([
+          apiFetch("/api/v1/reporting/health/"),
+          apiFetch("/api/v1/reporting/revenue/"),
+          apiFetch("/api/v1/reporting/operations/")
+        ]);
+
+        const overallPill = document.getElementById("overall-health-pill");
+        overallPill.textContent = health.status || "UNKNOWN";
+        overallPill.className = `status-pill ${health.status === "HEALTHY" ? "pill-ok" : "pill-err"}`;
+
+        const chk = health.checks || {};
+        document.getElementById("chk-db-val").textContent = chk.database || "—";
+        document.getElementById("chk-db-pill").textContent = chk.database || "—";
+        document.getElementById("chk-db-pill").className = `status-pill ${chk.database === "OK" ? "pill-ok" : "pill-err"}`;
+
+        document.getElementById("chk-cache-val").textContent = chk.cache || "—";
+        document.getElementById("chk-cache-pill").textContent = chk.cache || "—";
+        document.getElementById("chk-cache-pill").className = `status-pill ${chk.cache === "OK" ? "pill-ok" : "pill-err"}`;
+
+        document.getElementById("chk-routing-val").textContent = chk.routing_provider || "haversine";
+        const wsText = chk.websockets || "Unavailable";
+        document.getElementById("chk-ws-val").textContent = chk.channel_layer ? `${wsText} (${chk.channel_layer})` : wsText;
+        const wsPill = document.getElementById("chk-ws-pill");
+        if (wsPill) {
+          wsPill.textContent = wsText === "ASGI Ready" ? "READY" : "DEGRADED";
+          wsPill.className = `status-pill ${wsText === "ASGI Ready" ? "pill-ok" : "pill-err"}`;
+        }
+
+        const cnt = health.counts || {};
+        document.getElementById("kpi-gross-etb").textContent = revenue.gross_fare_etb || "0.00";
+        document.getElementById("kpi-net-etb").textContent = revenue.net_amount_etb || "0.00";
+        document.getElementById("kpi-trips-completed").textContent = cnt.trips_completed ?? revenue.completed_trip_count ?? 0;
+        document.getElementById("kpi-trips-active").textContent = cnt.trips_active ?? 0;
+        document.getElementById("kpi-drivers-online").textContent = cnt.drivers_online ?? 0;
+        document.getElementById("kpi-drivers-total").textContent = cnt.drivers_total ?? 0;
+        document.getElementById("kpi-vehicles-active").textContent = cnt.vehicles_active ?? 0;
+        document.getElementById("kpi-bookings-total").textContent = cnt.bookings_total ?? 0;
+        document.getElementById("kpi-companies").textContent = cnt.companies ?? 0;
+        document.getElementById("kpi-branches").textContent = cnt.branches ?? 0;
+        document.getElementById("kpi-audit-count").textContent = ops.audit_events_count ?? 0;
+        document.getElementById("kpi-fare-adj").textContent = ops.fare_adjustments_count ?? 0;
+
+        document.getElementById("rev-paid").textContent = revenue.paid_amount_etb || "0.00";
+        document.getElementById("rev-refunded").textContent = revenue.refunded_amount_etb || "0.00";
+        document.getElementById("rev-outstanding").textContent = revenue.outstanding_amount_etb || "0.00";
+
+        renderRows(
+          "tbl-revenue-service",
+          (revenue.by_service_type || []).map((r) => (
+            `<tr><td>${esc(r.service_type)}</td><td class="num">${esc(r.trip_count)}</td><td class="num">${esc(r.gross_fare_etb)}</td></tr>`
+          )).join(""),
+          3
+        );
+        renderRows(
+          "tbl-bookings-status",
+          (ops.bookings_by_status || []).map((r) => (
+            `<tr><td>${esc(r.status)}</td><td class="num">${esc(r.count)}</td></tr>`
+          )).join(""),
+          2
+        );
+        renderRows(
+          "tbl-trips-status",
+          (ops.trips_by_status || []).map((r) => (
+            `<tr><td>${esc(r.status)}</td><td class="num">${esc(r.count)}</td></tr>`
+          )).join(""),
+          2
+        );
+        renderRows(
+          "tbl-driver-activity",
+          (ops.driver_activity || []).slice(0, 10).map((r) => (
+            `<tr><td>${esc(r.driver__user__full_name || "Driver")}</td><td class="num">${esc(r.trip_count)}</td><td class="num">${Number(r.total_distance_km || 0).toFixed(2)}</td></tr>`
+          )).join(""),
+          3
+        );
+        renderRows(
+          "tbl-vehicle-util",
+          (ops.vehicle_utilization || []).slice(0, 10).map((r) => (
+            `<tr><td>${esc(r.vehicle__plate_number || "—")}</td><td class="num">${esc(r.trip_count)}</td><td class="num">${Number(r.total_distance_km || 0).toFixed(2)}</td></tr>`
+          )).join(""),
+          3
+        );
+
+        // Driver Approvals & Management
+        try {
+          const drvResp = await apiFetch("/api/v1/drivers/");
+          const drivers = Array.isArray(drvResp) ? drvResp : (drvResp.results || []);
+          const canManage = MANAGER_ROLES.includes(currentUserRole);
+          renderRows(
+            "tbl-drivers-mgmt",
+            drivers.slice(0, 20).map((d) => {
+              const actions = canManage
+                ? `${d.approval_status !== "APPROVED" ? `<button class="btn btn-ok btn-sm" onclick="driverAction('${esc(d.id)}','approve')">Approve</button>` : ""}
+                   ${d.approval_status !== "SUSPENDED" ? `<button class="btn btn-danger btn-sm" onclick="driverAction('${esc(d.id)}','suspend')">Suspend</button>` : ""}`
+                : `<span class="empty-note">View only</span>`;
+              return `<tr>
+                <td><strong>${esc(d.full_name || d.email)}</strong><br><small style="color:var(--muted);">${esc(d.phone_number)}</small></td>
+                <td>${esc(d.company_name || "—")}<br><small style="color:var(--muted);">${esc(d.branch_name || "")}</small></td>
+                <td>${esc(d.license_number)}</td>
+                <td><span class="status-pill ${pillClass(d.approval_status)}">${esc(d.approval_status)}</span></td>
+                <td><span class="status-pill ${pillClass(d.operational_status)}">${esc(d.operational_status)}</span></td>
+                <td class="num">${actions}</td>
+              </tr>`;
+            }).join(""),
+            6
+          );
+        } catch (e) {
+          console.error(e);
+        }
+
+        // Companies & Vehicles
+        try {
+          const [compResp, vehResp] = await Promise.all([
+            apiFetch("/api/v1/organizations/companies/"),
+            apiFetch("/api/v1/vehicles/")
+          ]);
+          const comps = Array.isArray(compResp) ? compResp : (compResp.results || []);
+          renderRows(
+            "tbl-companies",
+            comps.slice(0, 15).map((c) => (
+              `<tr><td><strong>${esc(c.name)}</strong></td><td>${esc(c.code)}</td><td><span class="status-pill ${c.is_active ? "pill-ok" : "pill-err"}">${c.is_active ? "ACTIVE" : "INACTIVE"}</span></td></tr>`
+            )).join(""),
+            3
+          );
+          const vehs = Array.isArray(vehResp) ? vehResp : (vehResp.results || []);
+          renderRows(
+            "tbl-vehicles-list",
+            vehs.slice(0, 15).map((v) => (
+              `<tr><td><strong>${esc(v.plate_number)}</strong></td><td>${esc(v.category || "ECONOMY")}</td><td><span class="status-pill ${pillClass(v.status)}">${esc(v.status)}</span></td></tr>`
+            )).join(""),
+            3
+          );
+        } catch (e) {
+          console.error(e);
+        }
+
+        // Live Driver GPS Locations on Fleet Map
+        try {
+          initFleetMap();
+          const locResp = await apiFetch("/api/v1/driver-locations/?latest_per_driver=1");
+          const locs = Array.isArray(locResp) ? locResp : (locResp.results || []);
+          if (fleetMap && driverMarkersLayer) {
+            driverMarkersLayer.clearLayers();
+            liveDriverMarkers = {};
+            const seen = new Set();
+            locs.forEach((loc) => {
+              if (seen.has(loc.driver)) return;
+              seen.add(loc.driver);
+              const lat = Number(loc.latitude);
+              const lng = Number(loc.longitude);
+              if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+              const marker = L.circleMarker([lat, lng], {
+                radius: 8,
+                fillColor: "#073737",
+                color: "#FDFFD4",
+                weight: 2,
+                fillOpacity: 0.95
+              }).bindPopup(
+                `<strong>${esc(loc.driver_name || "Driver")}</strong><br>Status: ${esc(loc.driver_status || "ACTIVE")}<br>GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`
+              ).addTo(driverMarkersLayer);
+              liveDriverMarkers[loc.driver] = marker;
+            });
+            setTimeout(() => fleetMap.invalidateSize(), 150);
+          }
+        } catch (e) {
+          console.error(e);
+        }
+
+        // Audit Logs
+        try {
+          const auditResp = await apiFetch("/api/v1/audit/logs/");
+          const logs = Array.isArray(auditResp) ? auditResp : (auditResp.results || []);
+          renderRows(
+            "tbl-audit-logs",
+            logs.slice(0, 10).map((l) => (
+              `<tr><td>${esc((l.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${esc(l.actor_email || "System")}</td><td><strong>${esc(l.action)}</strong></td><td>${esc(l.target_model)} #${esc(String(l.target_id || "").slice(0, 8))}</td></tr>`
+            )).join(""),
+            4
+          );
+        } catch (auditErr) {
+          const msg = auditErr && auditErr.status === 403 ? t("audit_restricted") : (auditErr.message || "Could not load audit logs.");
+          document.getElementById("tbl-audit-logs").innerHTML =
+            `<tr><td colspan="4" class="empty-note">${esc(msg)}</td></tr>`;
+        }
+
+        document.getElementById("last-updated-time").textContent = new Date().toLocaleTimeString();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function downloadRevenueCsv() {
+      if (!authToken) return;
+      const res = await fetch("/api/v1/reporting/revenue/?export=csv", {
+        headers: { "Authorization": `Token ${authToken}` }
+      });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ettms_revenue_report.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function connectDispatchSocket(companyId) {
+      if (!companyId || !authToken || typeof WebSocket === "undefined") return;
+      if (dispatchWs) { dispatchWs.close(); dispatchWs = null; }
+      const proto = window.location.protocol === "https:" ? "wss" : "ws";
+      try {
+        dispatchWs = new WebSocket(
+          `${proto}://${window.location.host}/ws/dispatch/company/${encodeURIComponent(companyId)}/`,
+          ["ettms-auth", `token.${authToken}`]
+        );
+        dispatchWs.onmessage = (evt) => {
+          try {
+            const msg = JSON.parse(evt.data);
+            if (msg.event === "driver_location" && fleetMap && driverMarkersLayer) {
+              const lat = Number(msg.latitude);
+              const lng = Number(msg.longitude);
+              if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+              if (liveDriverMarkers[msg.driver_id]) {
+                liveDriverMarkers[msg.driver_id].setLatLng([lat, lng]);
+              } else {
+                liveDriverMarkers[msg.driver_id] = L.circleMarker([lat, lng], {
+                  radius: 8, fillColor: "#073737", color: "#FDFFD4", weight: 2, fillOpacity: 0.95
+                }).bindPopup(`<strong>Driver</strong><br>GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`).addTo(driverMarkersLayer);
+              }
+            }
+          } catch (_) {}
+        };
+      } catch (_) {}
+    }
+
+    async function bootSession() {
+      if (!authToken) return;
+      try {
+        const me = await apiFetch("/api/v1/auth/me/");
+        if (me.role === "CUSTOMER") {
+          localStorage.setItem("ettms_token", authToken);
+          window.location.replace("/app/");
+          return;
+        }
+        if (me.role === "DRIVER") {
+          localStorage.setItem("ettms_driver_token", authToken);
+          window.location.replace("/driver/");
+          return;
+        }
+        if (!ADMIN_ROLES.includes(me.role)) {
+          await logout();
+          return;
+        }
+        currentUserRole = me.role;
+        currentCompanyId = me.company || "";
+        document.getElementById("auth-section").classList.add("hidden");
+        document.getElementById("dashboard-section").classList.remove("hidden");
+        document.getElementById("logout-btn").classList.remove("hidden");
+        document.getElementById("refresh-btn").classList.remove("hidden");
+        document.getElementById("user-subtitle").textContent = `${me.full_name || me.email} (${me.role})`;
+        renderAvatar(me);
+        setNavVisibility(me.role);
+        initFleetMap();
+        await loadAllStats();
+        connectDispatchSocket(currentCompanyId);
+        if (refreshTimer) clearInterval(refreshTimer);
+        refreshTimer = setInterval(loadAllStats, 30000);
+      } catch (e) {
+        await logout();
+      }
+    }
+
+    setLanguage(currentLang);
+    if (authToken) {
+      bootSession();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+name: ETTMS CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ettms_db
+          POSTGRES_USER: ettms_user
+          POSTGRES_PASSWORD: ci_test_password_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DJANGO_SECRET_KEY: ci-only-insecure-secret-key-for-github-actions-testing-123456
+      DJANGO_DEBUG: "True"
+      DJANGO_ALLOWED_HOSTS: "127.0.0.1,localhost"
+      DB_ENGINE: django.db.backends.postgresql
+      DB_NAME: ettms_db
+      DB_USER: ettms_user
+      DB_PASSWORD: ci_test_password_only
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run Ruff lint
+        run: ruff check apps config tests manage.py
+      - name: Run Django system check
+        run: python manage.py check
+      - name: Verify no missing migrations
+        run: python manage.py makemigrations --check --dry-run
+      - name: Run PostgreSQL migrations
+        run: python manage.py migrate --noinput
+      - name: Run automated test suite
+        run: pytest tests -v
