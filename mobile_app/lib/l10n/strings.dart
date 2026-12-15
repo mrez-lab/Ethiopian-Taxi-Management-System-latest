@@ -22,4 +22,13 @@ class AppStrings {
   String get liveTracking => isAm ? 'ቀጥታ የጉዞ ክትትል' : 'Live Trip Tracking';
   String get carType => isAm ? 'የመኪና ዓይነት' : 'Car Type';
   String get logout => isAm ? 'ውጣ' : 'Log Out';
+  String get forgotPassword => isAm ? 'የይለፍ ቃል ረስተዋል?' : 'Forgot Password?';
+  String get verifyEmail => isAm ? 'ኢሜይል አረጋግጥ' : 'Verify Email';
+  String get sendCode => isAm ? 'ኮድ ላክ' : 'Send Code';
+  String get otpCode => isAm ? 'ባለ 6 አሃዝ ኮድ' : '6-Digit Code';
+  String get newPassword => isAm ? 'አዲስ የይለፍ ቃል' : 'New Password';
+  String get resetPassword => isAm ? 'የይለፍ ቃል ቀይር' : 'Reset Password';
+  String get emailUnverifiedBanner => isAm
+      ? 'እባክዎ የኢሜይል አድራሻዎን ያረጋግጡ።'
+      : 'Please verify your email address.';
 }

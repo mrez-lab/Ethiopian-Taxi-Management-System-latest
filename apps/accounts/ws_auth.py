@@ -7,18 +7,16 @@ from channels.db import database_sync_to_async
 from channels.middleware import BaseMiddleware
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from rest_framework.authtoken.models import Token
+
+from apps.accounts.services import authenticate_raw_token
 
 
 @database_sync_to_async
 def _get_user_for_token(token_key: str):
     if not token_key:
         return AnonymousUser()
-    try:
-        token = Token.objects.select_related("user").get(key=token_key)
-        return token.user if token.user.is_active else AnonymousUser()
-    except Token.DoesNotExist:
-        return AnonymousUser()
+    user, _tok = authenticate_raw_token(token_key)
+    return user if user is not None else AnonymousUser()
 
 
 class TokenAuthMiddleware(BaseMiddleware):

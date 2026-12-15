@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
-from rest_framework import serializers, viewsets
+from rest_framework import mixins, serializers, viewsets
+from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.models import UserRole
+from apps.accounts.validators import normalize_ethiopian_phone
 from apps.customers.models import CustomerProfile
 
 
@@ -25,12 +28,33 @@ class CustomerProfileSerializer(serializers.ModelSerializer):
             "account_status",
             "created_at",
         ]
-        read_only_fields = ["id", "account_status", "created_at"]
+        read_only_fields = ["id", "primary_company", "account_status", "created_at"]
+
+    def validate_emergency_contact_phone(self, value: str) -> str:
+        if not value or not value.strip():
+            return ""
+        try:
+            return normalize_ethiopian_phone(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
 
 
-class CustomerProfileViewSet(viewsets.ReadOnlyModelViewSet):
+class CustomerProfileViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
     serializer_class = CustomerProfileSerializer
     search_fields = ["user__full_name", "user__phone_number", "user__email"]
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        if user.role == UserRole.CUSTOMER and serializer.instance.user_id != user.id:
+            raise PermissionDenied("Customers can only update their own profile.")
+        if user.role != UserRole.CUSTOMER and not user.is_super_admin:
+            raise PermissionDenied("Only the customer or a super administrator can edit emergency contact details.")
+        serializer.save()
 
     def get_queryset(self):
         user = self.request.user

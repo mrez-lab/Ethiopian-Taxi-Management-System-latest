@@ -338,7 +338,7 @@
 
   </style>
 </head>
-<body>
+<body data-google-client-id="{{ google_client_id }}">
   <header>
     <div class="brand">
       <div class="brand-badge">ET</div>
@@ -408,12 +408,57 @@
         <div style="margin-top:16px;">
           <button class="btn" style="width:100%;" id="auth-submit-btn" onclick="submitAuth()" data-i18n="signInBtn">Sign In</button>
         </div>
+        <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="nav-link" style="color:var(--shrub); padding:4px 0; font-size:0.84rem;" onclick="toggleForgotPassword()" data-i18n="forgotPwLink">Forgot password?</button>
+        </div>
+        <div id="forgot-pw-panel" class="hidden" style="margin-top:12px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--matt-soft);">
+          <strong style="font-size:0.9rem;" data-i18n="resetHeading">Reset Password</strong>
+          <label data-i18n="email">Email Address</label>
+          <input id="reset-email" type="email" placeholder="you@example.com" />
+          <div style="margin-top:8px;">
+            <button type="button" class="btn btn-secondary" style="padding:7px 12px; font-size:0.82rem;" onclick="requestPasswordReset()" data-i18n="sendResetCodeBtn">Send Reset Code</button>
+          </div>
+          <div id="reset-confirm-fields" style="margin-top:8px;">
+            <label data-i18n="otpCodeLabel">6-Digit Code (from email)</label>
+            <input id="reset-code" placeholder="123456" />
+            <label data-i18n="newPasswordLabel">New Password (min 10 chars)</label>
+            <input id="reset-new-password" type="password" placeholder="New strong password" />
+            <div style="margin-top:8px;">
+              <button type="button" class="btn" style="padding:7px 12px; font-size:0.82rem;" onclick="confirmPasswordReset()" data-i18n="confirmResetBtn">Update Password</button>
+            </div>
+          </div>
+          <div id="reset-status" class="hint" style="font-weight:600;"></div>
+        </div>
+        <div id="google-signin-section" class="hidden" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+          <div style="font-size:0.82rem; color:var(--muted); text-align:center; margin-bottom:8px;" data-i18n="orGoogle">Or continue with Google</div>
+          <div id="google-btn-container" style="display:flex; justify-content:center;"></div>
+          <div id="google-phone-wrap" class="hidden" style="margin-top:10px;">
+            <label data-i18n="phone">Ethiopian Phone</label>
+            <input id="google-phone-input" placeholder="+251911223344" />
+            <button type="button" class="btn" style="width:100%; margin-top:8px;" onclick="completeGooglePhoneSignup()" data-i18n="finishGoogleBtn">Complete Google Sign-Up</button>
+          </div>
+        </div>
         <div id="auth-error" class="error"></div>
+        <div id="auth-notice" style="color:#0E6B47; font-size:0.86rem; margin-top:8px; font-weight:600;"></div>
       </div>
     </div>
 
     <!-- 2. LOGGED-IN USER DASHBOARD -->
     <div id="app-screen" class="page-container hidden">
+      <div id="email-verify-banner" class="hidden" style="margin-bottom:14px; padding:12px 16px; border-radius:12px; background:#FEF3C7; border:1px solid #F59E0B; color:#92400E;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <strong data-i18n="verifyBannerTitle">Please verify your email address.</strong>
+            <div style="font-size:0.82rem;" data-i18n="verifyBannerSub">Enter the 6-digit code sent to your email or request a new code.</div>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <input id="verify-otp-input" placeholder="6-digit code" style="width:130px; padding:7px 10px;" />
+            <button type="button" class="btn" style="padding:7px 12px; font-size:0.82rem;" onclick="confirmEmailOtp()" data-i18n="verifyBtn">Verify</button>
+            <button type="button" class="btn btn-secondary" style="padding:7px 12px; font-size:0.82rem;" onclick="resendEmailVerification()" data-i18n="resendBtn">Resend Code</button>
+          </div>
+        </div>
+        <div id="verify-status" style="font-size:0.82rem; font-weight:600; margin-top:6px;"></div>
+      </div>
       <div class="nav-tabs">
         <button class="nav-tab active" onclick="showTab('book', this)" data-i18n="tabBook">Book a Taxi</button>
         <button class="nav-tab" onclick="showTab('bookings', this)" data-i18n="tabBookings">My Bookings & Trips</button>
@@ -564,6 +609,7 @@
                 <th>Status</th>
                 <th>Reference</th>
                 <th>Date</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="payments-tbody"></tbody>
@@ -587,6 +633,30 @@
           </div>
         </div>
         <div id="profile-details" style="line-height:1.9;"></div>
+        <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border);">
+          <h3 style="margin:0 0 8px; font-size:1rem; color:var(--shrub);" data-i18n="ecHeading">Emergency Contact</h3>
+          <div class="row">
+            <div>
+              <label data-i18n="ecNameLabel">Contact Name</label>
+              <input id="ec-name" placeholder="Family or friend name" />
+            </div>
+            <div>
+              <label data-i18n="ecPhoneLabel">Contact Phone (+251...)</label>
+              <input id="ec-phone" placeholder="+251911223344" />
+            </div>
+          </div>
+          <div style="margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn" onclick="saveEmergencyContact()" data-i18n="saveBtn">Save Contact</button>
+            <span id="ec-status" style="font-size:0.84rem; font-weight:600; color:var(--shrub);"></span>
+          </div>
+        </div>
+        <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <h3 style="margin:0; font-size:1rem; color:var(--shrub);" data-i18n="sessionsHeading">Active Devices</h3>
+            <button type="button" class="btn btn-danger" style="padding:6px 12px; font-size:0.82rem;" onclick="logoutAllDevices()" data-i18n="signOutAllBtn">Sign Out All Devices</button>
+          </div>
+          <div id="sessions-list" style="margin-top:10px; font-size:0.86rem;"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -683,7 +753,25 @@
         aboutHybrid: "Hybrid Services",
         aboutCoverage: "Ethiopian Coverage",
         contactTitle: "Contact Support",
-        contactBody: "Need help with a booking, driver onboarding, or company branch setup? Reach our support desk in Addis Ababa:"
+        contactBody: "Need help with a booking, driver onboarding, or company branch setup? Reach our support desk in Addis Ababa:",
+        forgotPwLink: "Forgot password?",
+        resetHeading: "Reset Password",
+        sendResetCodeBtn: "Send Reset Code",
+        otpCodeLabel: "6-Digit Code (from email)",
+        newPasswordLabel: "New Password (min 10 chars)",
+        confirmResetBtn: "Update Password",
+        orGoogle: "Or continue with Google",
+        finishGoogleBtn: "Complete Google Sign-Up",
+        verifyBannerTitle: "Please verify your email address.",
+        verifyBannerSub: "Enter the 6-digit code sent to your email or request a new code.",
+        verifyBtn: "Verify",
+        resendBtn: "Resend Code",
+        ecHeading: "Emergency Contact",
+        ecNameLabel: "Contact Name",
+        ecPhoneLabel: "Contact Phone (+251...)",
+        saveBtn: "Save Contact",
+        sessionsHeading: "Active Devices",
+        signOutAllBtn: "Sign Out All Devices"
       },
       am: {
         title: "የኢትዮጵያ ብሔራዊ ታክሲ",
@@ -739,7 +827,25 @@
         aboutHybrid: "የተቀናጁ አገልግሎቶች",
         aboutCoverage: "የኢትዮጵያ ሽፋን",
         contactTitle: "የድጋፍ አገልግሎት (ያግኙን)",
-        contactBody: "ስለ ጉዞ ትዕዛዝ፣ ስለ አሽከርካሪ ምዝገባ ወይም ስለ ኩባንያ አገልግሎት እገዛ ከፈለጉ በሚከተሉት አድራሻዎች ያግኙን፦"
+        contactBody: "ስለ ጉዞ ትዕዛዝ፣ ስለ አሽከርካሪ ምዝገባ ወይም ስለ ኩባንያ አገልግሎት እገዛ ከፈለጉ በሚከተሉት አድራሻዎች ያግኙን፦",
+        forgotPwLink: "የይለፍ ቃል ረስተዋል?",
+        resetHeading: "የይለፍ ቃል ቀይር",
+        sendResetCodeBtn: "የመቀየሪያ ኮድ ላክ",
+        otpCodeLabel: "ባለ 6 አሃዝ ኮድ (ከኢሜይል)",
+        newPasswordLabel: "አዲስ የይለፍ ቃል (ቢያንስ 10 ፊደላት)",
+        confirmResetBtn: "የይለፍ ቃል አዘምን",
+        orGoogle: "ወይም በ Google ይቀጥሉ",
+        finishGoogleBtn: "የ Google ምዝገባን አጠናቅቅ",
+        verifyBannerTitle: "እባክዎ የኢሜይል አድራሻዎን ያረጋግጡ።",
+        verifyBannerSub: "ወደ ኢሜይልዎ የተላከውን ባለ 6 አሃዝ ኮድ ያስገቡ ወይም አዲስ ኮድ ይጠይቁ።",
+        verifyBtn: "አረጋግጥ",
+        resendBtn: "ኮድ እንደገና ላክ",
+        ecHeading: "የአደጋ ጊዜ ተጠሪ",
+        ecNameLabel: "የተጠሪ ስም",
+        ecPhoneLabel: "የተጠሪ ስልክ (+251...)",
+        saveBtn: "አስቀምጥ",
+        sessionsHeading: "ንቁ መሣሪያዎች",
+        signOutAllBtn: "ከሁሉም መሣሪያዎች ውጣ"
       }
     };
 
@@ -913,17 +1019,19 @@
       }
       statusEl.textContent = currentLang === "am" ? "ቦታ በመፈለግ ላይ..." : `Searching "${q}"...`;
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=et&limit=3&q=${encodeURIComponent(q)}`;
-        const res = await fetch(url, { headers: { Accept: "application/json" } });
-        const results = await res.json();
-        if (!results || !results.length) {
-          statusEl.textContent = currentLang === "am" ? "ቦታው አልተገኘም። ሌላ ስም ይሞክሩ ወይም ካርታው ላይ ይጫኑ።" : "Place not found. Try another name or click directly on the map.";
+        const res = await fetch(`/api/v1/locations/geocode/?q=${encodeURIComponent(q)}`, { headers: headers() });
+        const payload = await readJsonSafe(res);
+        const results = res.ok && payload && Array.isArray(payload.results) ? payload.results : [];
+        if (!results.length) {
+          statusEl.textContent = res.ok
+            ? (currentLang === "am" ? "ቦታው አልተገኘም። ሌላ ስም ይሞክሩ ወይም ካርታው ላይ ይጫኑ።" : "Place not found. Try another name or click directly on the map.")
+            : formatApiError(payload);
           return;
         }
         const best = results[0];
         const lat = parseFloat(best.lat);
         const lon = parseFloat(best.lon);
-        const label = best.display_name.split(",").slice(0, 2).join(", ");
+        const label = String(best.display_name || q).split(",").slice(0, 2).join(", ");
         if (kind === "pickup") {
           document.getElementById("pickup-lat").value = lat.toFixed(6);
           document.getElementById("pickup-lon").value = lon.toFixed(6);
@@ -959,9 +1067,12 @@
           if (pickupMarker) pickupMarker.setLatLng([lat, lon]);
           if (map) map.setView([lat, lon], 15);
           try {
-            const rev = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`);
-            const data = await rev.json();
-            const label = data && data.display_name ? data.display_name.split(",").slice(0, 2).join(", ") : `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+            const rev = await fetch(
+              `/api/v1/locations/reverse-geocode/?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`,
+              { headers: headers() }
+            );
+            const data = await readJsonSafe(rev);
+            const label = data && data.display_name ? String(data.display_name).split(",").slice(0, 2).join(", ") : `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
             document.getElementById("pickup-addr").value = label;
             document.getElementById("search-from").value = label;
             statusEl.textContent = `Live location detected: ${label}`;
@@ -1154,10 +1265,16 @@
         }
         updateAdminVisibility(me.role);
         document.getElementById("user-badge").textContent = `${me.full_name || me.email} (${me.role})`;
+        currentUserEmail = me.email || "";
+        const verifyBanner = document.getElementById("email-verify-banner");
+        if (verifyBanner) {
+          verifyBanner.classList.toggle("hidden", Boolean(me.email_verified));
+        }
         renderAvatar(me);
         document.getElementById("profile-details").innerHTML =
           `<strong>Name:</strong> ${esc(me.full_name)}<br>` +
-          `<strong>Email:</strong> ${esc(me.email)}<br>` +
+          `<strong>Email:</strong> ${esc(me.email)} ` +
+          `<span class="status-pill">${me.email_verified ? "Verified" : "Unverified"}</span><br>` +
           `<strong>Phone:</strong> ${esc(me.phone_number)}<br>` +
           `<strong>Role:</strong> ${esc(me.role)}<br>` +
           `<strong>Language:</strong> ${esc(me.preferred_language)}`;
@@ -1176,6 +1293,8 @@
       }
       loadBookings();
       loadPayments();
+      loadCustomerProfileExtras();
+      loadSessions();
     }
 
     async function loadBookings() {
@@ -1222,8 +1341,22 @@
               <td><span class="status-pill">${esc(p.status)}</span></td>
               <td><code>${esc(p.external_reference || "-")}</code></td>
               <td>${esc((p.created_at || "").slice(0, 19).replace("T", " "))}</td>
+              <td>${p.status === "PENDING" && p.method === "CASH"
+                ? `<button class="btn btn-danger" style="padding:4px 8px;font-size:0.78rem;" onclick="cancelPendingCash('${esc(p.id)}')">Cancel</button>`
+                : "-"}</td>
             </tr>`).join("")
-        : '<tr><td colspan="5">No payments recorded yet.</td></tr>';
+        : '<tr><td colspan="6">No payments recorded yet.</td></tr>';
+    }
+
+    async function cancelPendingCash(paymentId) {
+      const res = await fetch(`/api/v1/payments/${encodeURIComponent(paymentId)}/cancel/`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ reason: "Cancelled by customer." })
+      });
+      const data = await readJsonSafe(res);
+      if (!res.ok) { alert(formatApiError(data)); return; }
+      loadPayments();
     }
 
     function trackSavedBooking(bookingId, statusText) {
@@ -1477,12 +1610,249 @@
       }
     }
 
+    let currentUserEmail = "";
+    let customerProfileId = "";
+    let pendingGoogleIdToken = "";
+    let pendingResetToken = "";
+
+    function toggleForgotPassword() {
+      const panel = document.getElementById("forgot-pw-panel");
+      if (panel) panel.classList.toggle("hidden");
+    }
+
+    async function requestPasswordReset() {
+      const email = document.getElementById("reset-email").value.trim();
+      const st = document.getElementById("reset-status");
+      if (!email) { st.textContent = "Please enter your email address."; return; }
+      const res = await fetch("/api/v1/auth/password-reset/request/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email })
+      });
+      const data = await readJsonSafe(res);
+      st.textContent = formatApiError(data);
+    }
+
+    async function confirmPasswordReset() {
+      const email = document.getElementById("reset-email").value.trim();
+      const code = document.getElementById("reset-code").value.trim();
+      const new_password = document.getElementById("reset-new-password").value;
+      const st = document.getElementById("reset-status");
+      const payload = pendingResetToken
+        ? { token: pendingResetToken, new_password }
+        : { email, code, new_password };
+      const res = await fetch("/api/v1/auth/password-reset/confirm/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await readJsonSafe(res);
+      if (!res.ok) { st.textContent = formatApiError(data); return; }
+      pendingResetToken = "";
+      st.textContent = "Password updated. You can now sign in with your new password.";
+      document.getElementById("reset-code").value = "";
+      document.getElementById("reset-new-password").value = "";
+    }
+
+    async function resendEmailVerification() {
+      const st = document.getElementById("verify-status");
+      if (!currentUserEmail) return;
+      const res = await fetch("/api/v1/auth/verify-email/request/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: currentUserEmail })
+      });
+      const data = await readJsonSafe(res);
+      st.textContent = formatApiError(data);
+    }
+
+    async function confirmEmailOtp() {
+      const st = document.getElementById("verify-status");
+      const code = document.getElementById("verify-otp-input").value.trim();
+      const res = await fetch("/api/v1/auth/verify-email/confirm/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: currentUserEmail, code })
+      });
+      const data = await readJsonSafe(res);
+      if (!res.ok) { st.textContent = formatApiError(data); return; }
+      st.textContent = "Email verified.";
+      document.getElementById("email-verify-banner").classList.add("hidden");
+      loadDashboardData();
+    }
+
+    async function loadCustomerProfileExtras() {
+      if (!authToken) return;
+      const res = await fetch("/api/v1/customers/", { headers: headers() });
+      if (!res.ok) return;
+      const data = await readJsonSafe(res);
+      const items = (data && data.results) || data || [];
+      if (Array.isArray(items) && items.length) {
+        customerProfileId = items[0].id || "";
+        const n = document.getElementById("ec-name");
+        const p = document.getElementById("ec-phone");
+        if (n) n.value = items[0].emergency_contact_name || "";
+        if (p) p.value = items[0].emergency_contact_phone || "";
+      }
+    }
+
+    async function saveEmergencyContact() {
+      const st = document.getElementById("ec-status");
+      if (!customerProfileId) { st.textContent = "Customer profile not loaded."; return; }
+      const res = await fetch(`/api/v1/customers/${encodeURIComponent(customerProfileId)}/`, {
+        method: "PATCH",
+        headers: headers(),
+        body: JSON.stringify({
+          emergency_contact_name: document.getElementById("ec-name").value.trim(),
+          emergency_contact_phone: document.getElementById("ec-phone").value.trim()
+        })
+      });
+      const data = await readJsonSafe(res);
+      st.textContent = res.ok ? "Emergency contact saved." : formatApiError(data);
+    }
+
+    async function loadSessions() {
+      const box = document.getElementById("sessions-list");
+      if (!box || !authToken) return;
+      const res = await fetch("/api/v1/auth/sessions/", { headers: headers() });
+      if (!res.ok) return;
+      const data = await readJsonSafe(res);
+      const items = (data && data.results) || [];
+      box.innerHTML = items.length
+        ? items.map((s) => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:8px; flex-wrap:wrap;">
+              <div>
+                <strong>${esc(s.device_label || "Device")}</strong>
+                ${s.is_current ? ' <span class="status-pill">Current</span>' : ""}
+                <div class="hint">Expires: ${esc((s.expires_at || "").slice(0, 19).replace("T", " "))}</div>
+              </div>
+              ${s.is_current ? "" : `<button type="button" class="btn btn-secondary" style="padding:4px 8px; font-size:0.78rem;" onclick="revokeSession('${esc(s.id)}')">Revoke</button>`}
+            </div>`).join("")
+        : '<div class="hint">No active sessions.</div>';
+    }
+
+    async function revokeSession(sessionId) {
+      const res = await fetch(`/api/v1/auth/sessions/${encodeURIComponent(sessionId)}/`, {
+        method: "DELETE",
+        headers: headers()
+      });
+      if (res.ok) loadSessions();
+    }
+
+    async function logoutAllDevices() {
+      if (authToken) {
+        await fetch("/api/v1/auth/logout/", {
+          method: "POST",
+          headers: headers(),
+          body: JSON.stringify({ all_devices: true })
+        }).catch(() => {});
+      }
+      await logoutUser();
+    }
+
+    async function handleGoogleCredentialResponse(response) {
+      if (!response || !response.credential) return;
+      pendingGoogleIdToken = response.credential;
+      await submitGoogleIdToken(pendingGoogleIdToken, "");
+    }
+
+    async function submitGoogleIdToken(idToken, phoneNumber) {
+      const errEl = document.getElementById("auth-error");
+      errEl.textContent = "";
+      const body = { id_token: idToken, preferred_language: currentLang };
+      if (phoneNumber) body.phone_number = phoneNumber;
+      const res = await fetch("/api/v1/auth/google/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await readJsonSafe(res);
+      if (!res.ok) {
+        if (data && data.needs_phone) {
+          document.getElementById("google-phone-wrap").classList.remove("hidden");
+          errEl.textContent = data.detail || "Enter your Ethiopian phone number (+251...) to complete sign-up.";
+          return;
+        }
+        errEl.textContent = formatApiError(data);
+        return;
+      }
+      pendingGoogleIdToken = "";
+      document.getElementById("google-phone-wrap").classList.add("hidden");
+      authToken = data.token;
+      localStorage.setItem("ettms_token", authToken);
+      showAppScreen();
+    }
+
+    async function completeGooglePhoneSignup() {
+      const phone = document.getElementById("google-phone-input").value.trim();
+      if (!pendingGoogleIdToken) return;
+      await submitGoogleIdToken(pendingGoogleIdToken, phone);
+    }
+
+    function initGoogleSignIn() {
+      const clientId = (document.body.dataset.googleClientId || "").trim();
+      if (!clientId) return;
+      const section = document.getElementById("google-signin-section");
+      if (section) section.classList.remove("hidden");
+      const s = document.createElement("script");
+      s.src = "https://accounts.google.com/gsi/client";
+      s.async = true;
+      s.defer = true;
+      s.onload = () => {
+        if (window.google && window.google.accounts && window.google.accounts.id) {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: handleGoogleCredentialResponse
+          });
+          const target = document.getElementById("google-btn-container");
+          if (target) {
+            window.google.accounts.id.renderButton(target, { theme: "outline", size: "large", width: 280 });
+          }
+        }
+      };
+      document.head.appendChild(s);
+    }
+
+    async function handleEmailActionQueryParams() {
+      const params = new URLSearchParams(window.location.search);
+      const verifyTok = params.get("verify_token");
+      const resetTok = params.get("reset_token");
+      if (verifyTok) {
+        const res = await fetch("/api/v1/auth/verify-email/confirm/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: verifyTok })
+        });
+        const data = await readJsonSafe(res);
+        const noticeEl = document.getElementById("auth-notice");
+        const errEl = document.getElementById("auth-error");
+        if (res.ok) {
+          if (noticeEl) noticeEl.textContent = "Email verified successfully.";
+          const banner = document.getElementById("email-verify-banner");
+          if (banner) banner.classList.add("hidden");
+        } else if (errEl) {
+          errEl.textContent = formatApiError(data);
+        }
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } else if (resetTok) {
+        pendingResetToken = resetTok;
+        showAuthScreen();
+        const panel = document.getElementById("forgot-pw-panel");
+        if (panel) panel.classList.remove("hidden");
+        const st = document.getElementById("reset-status");
+        if (st) st.textContent = "Reset link detected. Enter your new password below and click Update Password.";
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+
     setLang(currentLang);
+    initGoogleSignIn();
     if (authToken) {
       showAppScreen();
     } else {
       showAuthScreen();
     }
+    handleEmailActionQueryParams();
   </script>
 </body>
 </html>

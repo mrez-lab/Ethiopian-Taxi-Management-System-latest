@@ -279,3 +279,52 @@ def confirm_cash_payment(*, payment: Payment, actor) -> Payment:
         after_data={"status": payment.status, "reconciliation_status": payment.reconciliation_status},
     )
     return payment
+
+
+@transaction.atomic
+def cancel_pending_cash_payment(*, payment: Payment, actor, reason: str = "") -> Payment:
+    """Cancel a PENDING cash payment so the customer can retry with another method."""
+    from django.core.exceptions import PermissionDenied
+
+    from apps.accounts.models import UserRole
+
+    payment = Payment.objects.select_for_update().select_related("customer", "booking__branch").get(pk=payment.pk)
+    if payment.method != Payment.Method.CASH or payment.status != Payment.Status.PENDING:
+        raise ValidationError("Only PENDING cash payments can be cancelled.")
+
+    allowed = False
+    if getattr(actor, "is_super_admin", False):
+        allowed = True
+    elif actor.role == UserRole.CUSTOMER and payment.customer.user_id == actor.id:
+        allowed = True
+    elif actor.role in {UserRole.COMPANY_ADMIN, UserRole.FINANCE_STAFF} and actor.company_id == payment.company_id:
+        allowed = True
+    elif (
+        actor.role == UserRole.BRANCH_MANAGER
+        and actor.company_id == payment.company_id
+        and actor.assigned_branch_id == payment.booking.branch_id
+    ):
+        allowed = True
+    elif (
+        actor.role == UserRole.REGIONAL_MANAGER
+        and actor.company_id == payment.company_id
+        and actor.assigned_region_id == payment.booking.branch.region_id
+    ):
+        allowed = True
+    if not allowed:
+        raise PermissionDenied("You do not have permission to cancel this pending cash payment.")
+
+    payment.status = Payment.Status.FAILED
+    payment.failure_reason = (reason or "Cancelled before cash collection.")[:500]
+    payment.processed_at = timezone.now()
+    payment.save(update_fields=["status", "failure_reason", "processed_at", "updated_at"])
+
+    log_audit_event(
+        action="CASH_PAYMENT_CANCELLED",
+        target_model="payments.Payment",
+        target_id=payment.id,
+        actor=actor,
+        company=payment.company,
+        after_data={"status": payment.status, "failure_reason": payment.failure_reason},
+    )
+    return payment

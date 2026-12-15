@@ -13,7 +13,12 @@ from apps.accounts.models import UserRole
 from apps.accounts.permissions import IsFinanceOrAdmin, filter_queryset_by_scope
 from apps.bookings.models import Booking
 from apps.payments.models import Payment, Refund
-from apps.payments.services import confirm_cash_payment, initiate_payment, process_refund
+from apps.payments.services import (
+    cancel_pending_cash_payment,
+    confirm_cash_payment,
+    initiate_payment,
+    process_refund,
+)
 
 
 class PaymentSerializer(serializers.ModelSerializer):
@@ -149,5 +154,20 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
         except PermissionDenied as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
         except DjangoValidationError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
         return Response(self.get_serializer(confirmed).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="cancel")
+    def cancel(self, request, pk=None):
+        payment = self.get_object()
+        try:
+            cancelled = cancel_pending_cash_payment(
+                payment=payment,
+                actor=request.user,
+                reason=request.data.get("reason", ""),
+            )
+        except PermissionDenied as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(cancelled).data)

@@ -14,7 +14,11 @@ from apps.accounts.models import UserRole
 from apps.bookings.models import Booking
 from apps.dispatch.models import DispatchAssignment
 from apps.drivers.models import DriverLocation, DriverProfile
-from apps.trips.realtime import dispatch_company_group_name, trip_group_name
+from apps.trips.realtime import (
+    dispatch_company_group_name,
+    driver_offers_group_name,
+    trip_group_name,
+)
 
 
 @database_sync_to_async
@@ -225,3 +229,40 @@ class CompanyDispatchConsumer(AsyncWebsocketConsumer):
     async def booking_status(self, event):
         if _event_matches_scope(getattr(self, "dispatch_scope", {}), event):
             await self.send(text_data=json.dumps({"event": "booking_status", **event}))
+
+    async def dispatch_offer(self, event):
+        if _event_matches_scope(getattr(self, "dispatch_scope", {}), event):
+            await self.send(text_data=json.dumps({"event": "dispatch_offer", **event}))
+
+
+@database_sync_to_async
+def _get_driver_profile_for_ws(user):
+    if not user or not user.is_authenticated or not user.is_active or user.role != UserRole.DRIVER:
+        return None
+    return DriverProfile.objects.filter(user=user, is_active=True).first()
+
+
+class DriverOffersConsumer(AsyncWebsocketConsumer):
+    """WebSocket room for real-time driver dispatch offers: ws/driver/offers/"""
+
+    async def connect(self):
+        driver = await _get_driver_profile_for_ws(self.scope.get("user"))
+        if not driver:
+            await self.close(code=4003)
+            return
+        self.driver_id = str(driver.id)
+        self.group_name = driver_offers_group_name(self.driver_id)
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
+        subprotocol = self.scope.get("ws_subprotocol")
+        if subprotocol:
+            await self.accept(subprotocol=subprotocol)
+        else:
+            await self.accept()
+        await self.send(text_data=json.dumps({"event": "connected", "driver_id": self.driver_id}))
+
+    async def disconnect(self, close_code):
+        if hasattr(self, "group_name"):
+            await self.channel_layer.group_discard(self.group_name, self.channel_name)
+
+    async def dispatch_offer(self, event):
+        await self.send(text_data=json.dumps({"event": "dispatch_offer", **event}))

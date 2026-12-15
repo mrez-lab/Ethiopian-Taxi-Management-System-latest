@@ -8,6 +8,36 @@
 - PostgreSQL 15+ (with automated `pg_dump` backups and WAL archiving)
 - Nginx serving `/static/` (`collectstatic`) and `/media/` (with `X-Content-Type-Options: nosniff`) while `SERVE_STATIC_AND_MEDIA=False`
 
+## Docker Compose Quickstart (PostgreSQL + Redis + Daphne + Scheduler + Nginx)
+```bash
+cp .env.example .env
+# Set DJANGO_SECRET_KEY, POSTGRES_PASSWORD, DJANGO_ALLOWED_HOSTS, FRONTEND_BASE_URL,
+# Gmail App Password (EMAIL_HOST_USER / EMAIL_HOST_PASSWORD), and optional GOOGLE_OAUTH_CLIENT_ID.
+docker compose up -d --build
+```
+Services included:
+- `db` (`postgres:16-alpine`) and `redis` (`redis:7-alpine`) with healthchecks
+- `web` running `migrate`, `collectstatic`, and `daphne --proxy-headers config.asgi:application`
+- `scheduler` running `expire_dispatch_offers` every 60s and `purge_old_locations --days ${GPS_RETENTION_DAYS:-30}` daily
+- `nginx` serving `/static/`, hardened `/media/` (`nosniff` + sandbox CSP), and WebSocket-upgraded `/ws/`
+
+## Gmail SMTP & Google OAuth Setup
+- **Email Verification & Password Reset (Gmail):** Do **not** use your regular Gmail password. Enable 2-Step Verification on the Google account, create an **App Password**, and set:
+  - `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`
+  - `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, `EMAIL_USE_TLS=True`
+  - `EMAIL_HOST_USER=your-account@gmail.com`
+  - `EMAIL_HOST_PASSWORD=<16-char Google App Password>`
+  - `DEFAULT_FROM_EMAIL=ETTMS <your-account@gmail.com>`
+  - `FRONTEND_BASE_URL=https://your-domain.et`
+- **Google Sign-In:** In Google Cloud Console -> APIs & Services -> Credentials -> Create **OAuth 2.0 Client ID (Web application)**, add your origin (e.g. `https://your-domain.et` and `http://127.0.0.1:8000` for local testing) to **Authorized JavaScript origins**, and set `GOOGLE_OAUTH_CLIENT_ID=<client-id>.apps.googleusercontent.com`.
+
+## Scheduled Maintenance Commands
+```bash
+python manage.py expire_dispatch_offers
+python manage.py purge_old_locations --days 30
+python manage.py purge_old_locations --days 30 --dry-run
+```
+
 ## Backup & Restore Commands
 ```bash
 # Backup

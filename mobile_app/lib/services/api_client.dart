@@ -1,6 +1,6 @@
 import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 class EttmsApiClient {
   static const String baseUrl = String.fromEnvironment(
@@ -8,24 +8,24 @@ class EttmsApiClient {
     defaultValue: 'http://10.0.2.2:8000',
   );
 
+  static const FlutterSecureStorage _storage = FlutterSecureStorage();
+  static const String _tokenKey = 'ettms_token';
+
   String? _token;
   String? get token => _token;
 
   Future<void> loadToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    _token = prefs.getString('ettms_token');
+    _token = await _storage.read(key: _tokenKey);
   }
 
   Future<void> saveToken(String token) async {
     _token = token;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('ettms_token', token);
+    await _storage.write(key: _tokenKey, value: token);
   }
 
   Future<void> clearToken() async {
     _token = null;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('ettms_token');
+    await _storage.delete(key: _tokenKey);
   }
 
   Map<String, String> _headers({bool auth = true}) {
@@ -56,15 +56,135 @@ class EttmsApiClient {
     return data;
   }
 
-  Future<void> logout() async {
+  Future<void> logout({bool allDevices = false}) async {
     if (_token != null && _token!.isNotEmpty) {
       try {
         await http
-            .post(Uri.parse('$baseUrl/api/v1/auth/logout/'), headers: _headers())
+            .post(
+              Uri.parse('$baseUrl/api/v1/auth/logout/'),
+              headers: _headers(),
+              body: jsonEncode({'all_devices': allDevices}),
+            )
             .timeout(_timeout);
       } catch (_) {}
     }
     await clearToken();
+  }
+
+  Future<Map<String, dynamic>> getMe() async {
+    final resp = await http
+        .get(Uri.parse('$baseUrl/api/v1/auth/me/'), headers: _headers())
+        .timeout(_timeout);
+    return _parseResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> requestEmailVerification(String email) async {
+    final resp = await http
+        .post(
+          Uri.parse('$baseUrl/api/v1/auth/verify-email/request/'),
+          headers: _headers(auth: false),
+          body: jsonEncode({'email': email}),
+        )
+        .timeout(_timeout);
+    return _parseResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> confirmEmailVerification({
+    String? email,
+    String? code,
+    String? token,
+  }) async {
+    final resp = await http
+        .post(
+          Uri.parse('$baseUrl/api/v1/auth/verify-email/confirm/'),
+          headers: _headers(auth: false),
+          body: jsonEncode({
+            if (email != null) 'email': email,
+            if (code != null) 'code': code,
+            if (token != null) 'token': token,
+          }),
+        )
+        .timeout(_timeout);
+    return _parseResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> requestPasswordReset(String email) async {
+    final resp = await http
+        .post(
+          Uri.parse('$baseUrl/api/v1/auth/password-reset/request/'),
+          headers: _headers(auth: false),
+          body: jsonEncode({'email': email}),
+        )
+        .timeout(_timeout);
+    return _parseResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> confirmPasswordReset({
+    required String newPassword,
+    String? email,
+    String? code,
+    String? token,
+  }) async {
+    final resp = await http
+        .post(
+          Uri.parse('$baseUrl/api/v1/auth/password-reset/confirm/'),
+          headers: _headers(auth: false),
+          body: jsonEncode({
+            'new_password': newPassword,
+            if (email != null) 'email': email,
+            if (code != null) 'code': code,
+            if (token != null) 'token': token,
+          }),
+        )
+        .timeout(_timeout);
+    return _parseResponse(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> googleSignIn({
+    required String idToken,
+    String? phoneNumber,
+    String preferredLanguage = 'am',
+  }) async {
+    final resp = await http
+        .post(
+          Uri.parse('$baseUrl/api/v1/auth/google/'),
+          headers: _headers(auth: false),
+          body: jsonEncode({
+            'id_token': idToken,
+            if (phoneNumber != null && phoneNumber.isNotEmpty) 'phone_number': phoneNumber,
+            'preferred_language': preferredLanguage,
+          }),
+        )
+        .timeout(_timeout);
+    final data = _parseResponse(resp) as Map<String, dynamic>;
+    await saveToken(data['token'] as String);
+    return data;
+  }
+
+  Future<List<dynamic>> listSessions() async {
+    final resp = await http
+        .get(Uri.parse('$baseUrl/api/v1/auth/sessions/'), headers: _headers())
+        .timeout(_timeout);
+    final data = _parseResponse(resp);
+    return data is Map<String, dynamic> ? (data['results'] as List<dynamic>) : (data as List<dynamic>);
+  }
+
+  Future<void> revokeSession(String sessionId) async {
+    final resp = await http
+        .delete(Uri.parse('$baseUrl/api/v1/auth/sessions/$sessionId/'), headers: _headers())
+        .timeout(_timeout);
+    _parseResponse(resp);
+  }
+
+  Future<Map<String, dynamic>> cancelPendingCashPayment(String paymentId, {String reason = ''}) async {
+    final resp = await http
+        .post(
+          Uri.parse('$baseUrl/api/v1/payments/$paymentId/cancel/'),
+          headers: _headers(),
+          body: jsonEncode({'reason': reason}),
+        )
+        .timeout(_timeout);
+    return _parseResponse(resp) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> login(String email, String password) async {

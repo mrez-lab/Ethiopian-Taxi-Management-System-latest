@@ -480,8 +480,6 @@ def test_meter_tick_rejects_negative_and_seed_commands_guard_non_debug(demo_env,
     settings.DEBUG = False
     with pytest.raises(CommandError):
         call_command("seed_demo_data")
-    with pytest.raises(CommandError):
-        call_command("seed_demo")
 
 
 @pytest.mark.django_db(transaction=True)

@@ -15,6 +15,35 @@ def dispatch_company_group_name(company_id) -> str:
     return f"dispatch_company_{company_id}"
 
 
+def driver_offers_group_name(driver_id) -> str:
+    return f"driver_offers_{driver_id}"
+
+
+def broadcast_dispatch_offer(assignment) -> None:
+    """Push newly created dispatch offers to the assigned driver and company dispatch console."""
+    channel_layer = get_channel_layer()
+    if channel_layer is None:
+        return
+    booking = assignment.booking
+    payload = {
+        "type": "dispatch.offer",
+        "assignment_id": str(assignment.id),
+        "booking_id": str(assignment.booking_id),
+        "reference_code": booking.reference_code,
+        "status": assignment.status,
+        "pickup_address": booking.pickup_address,
+        "destination_address": booking.destination_address,
+        "vehicle_category": booking.vehicle_category,
+        "company_id": str(assignment.company_id),
+        "branch_id": str(booking.branch_id),
+        "region_id": str(booking.branch.region_id) if getattr(booking, "branch", None) else None,
+        "expires_at": assignment.expires_at.isoformat() if assignment.expires_at else None,
+    }
+    send = async_to_sync(channel_layer.group_send)
+    send(driver_offers_group_name(assignment.driver_id), payload)
+    send(dispatch_company_group_name(assignment.company_id), payload)
+
+
 def broadcast_driver_location(driver_location) -> None:
     """Push an on-duty driver location ping to company dispatchers and active trip subscribers."""
     channel_layer = get_channel_layer()

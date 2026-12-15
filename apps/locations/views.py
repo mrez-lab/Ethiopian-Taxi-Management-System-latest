@@ -3,10 +3,13 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 
+import requests
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import permissions, serializers, status, views, viewsets
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.accounts.permissions import IsSuperAdmin
 from apps.locations.models import AdministrativeRegion, City, ServiceZone
@@ -153,3 +156,91 @@ class RouteEstimateAPIView(views.APIView):
             payload["category_estimates"] = cat_estimates
 
         return Response(payload)
+
+
+class GeocodeProxyAPIView(views.APIView):
+    """Cached, rate-limited backend proxy for place search so browsers never hit Nominatim directly."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "geocode"
+
+    def get(self, request):
+        q = (request.query_params.get("q") or "").strip()
+        if len(q) < 2 or len(q) > 160:
+            return Response({"detail": "Query 'q' must be between 2 and 160 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        cache_key = f"geocode:et:{q.lower()}"
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return Response({"results": cached, "cached": True})
+        base = getattr(settings, "GEOCODING_BASE_URL", "https://nominatim.openstreetmap.org").rstrip("/")
+        ua = getattr(settings, "GEOCODING_USER_AGENT", "ETTMS/1.0")
+        try:
+            resp = requests.get(
+                f"{base}/search",
+                params={"format": "jsonv2", "countrycodes": "et", "limit": 5, "q": q},
+                headers={"Accept": "application/json", "User-Agent": ua},
+                timeout=5.0,
+            )
+            resp.raise_for_status()
+            raw = resp.json()
+        except requests.RequestException:
+            return Response(
+                {"detail": "Geocoding service temporarily unavailable. Click directly on the map."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        results = [
+            {
+                "display_name": item.get("display_name", ""),
+                "lat": item.get("lat"),
+                "lon": item.get("lon"),
+            }
+            for item in (raw if isinstance(raw, list) else [])
+            if item.get("lat") and item.get("lon")
+        ]
+        ttl = int(getattr(settings, "GEOCODING_CACHE_TTL_SECONDS", 86400))
+        if ttl > 0:
+            cache.set(cache_key, results, timeout=ttl)
+        return Response({"results": results, "cached": False})
+
+
+class ReverseGeocodeProxyAPIView(views.APIView):
+    """Cached, rate-limited backend proxy for reverse geocoding coordinates."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "geocode"
+
+    def get(self, request):
+        raw_lat = request.query_params.get("lat")
+        raw_lon = request.query_params.get("lon")
+        try:
+            lat = float(raw_lat)
+            lon = float(raw_lon)
+        except (TypeError, ValueError):
+            return Response({"detail": "Valid numeric 'lat' and 'lon' parameters are required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+            return Response({"detail": "Coordinates out of valid WGS84 bounds."}, status=status.HTTP_400_BAD_REQUEST)
+        cache_key = f"revgeo:{lat:.4f},{lon:.4f}"
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return Response({**cached, "cached": True})
+        base = getattr(settings, "GEOCODING_BASE_URL", "https://nominatim.openstreetmap.org").rstrip("/")
+        ua = getattr(settings, "GEOCODING_USER_AGENT", "ETTMS/1.0")
+        try:
+            resp = requests.get(
+                f"{base}/reverse",
+                params={"format": "jsonv2", "lat": lat, "lon": lon},
+                headers={"Accept": "application/json", "User-Agent": ua},
+                timeout=5.0,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+        except requests.RequestException:
+            return Response(
+                {"detail": "Reverse geocoding temporarily unavailable.", "display_name": f"{lat:.4f}, {lon:.4f}"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        result = {"display_name": data.get("display_name") or f"{lat:.4f}, {lon:.4f}"}
+        ttl = int(getattr(settings, "GEOCODING_CACHE_TTL_SECONDS", 86400))
+        if ttl > 0:
+            cache.set(cache_key, result, timeout=ttl)
+        return Response({**result, "cached": False})

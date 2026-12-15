@@ -103,4 +103,12 @@ DB_ENGINE=django.db.backends.sqlite3 DB_NAME=/tmp/ettms_test.sqlite3 DJANGO_DEBU
 - [x] Phase 4: Hybrid booking state machine, Decimal ETB pricing engine, contract lock, quote expiry, dev-only simulated meter, dispatch conflict checks, trips, immutable FareSnapshots, provider-neutral payments with idempotency, reporting, audit logs
 - [x] Phase 5: Authenticated `/api/v1/` endpoints, tenant/role permissions, pagination/filtering, OpenAPI docs
 - [x] Phase 6: Fictional demo data command (`seed_demo_data`) with clearly marked demo rates
-- [x] Phase 7–9: Comprehensive automated `pytest` suite across 8 test modules, `ruff` lint pass, full documentation
+- [x] Phase 7–9: Comprehensive automated `pytest` suite, `ruff` lint pass, full documentation
+- [x] Phase 10: Docker Compose + Nginx production stack (`Dockerfile`, `docker-compose.yml`, `deploy/nginx/ettms.conf`), multi-device expiring tokens, Gmail SMTP email OTP/link verification & password reset, Google Sign-In (`GOOGLE_OAUTH_CLIENT_ID`), cached geocoding proxy, Driver WebSocket offers (`ws/driver/offers/`), admin contract/dispatch & fare-adjustment panels, `expire_dispatch_offers` & `purge_old_locations` commands, `flutter_secure_storage` mobile client
+
+## Flutter Mobile App Setup
+`flutter` SDK is not bundled with the backend repo. From `mobile_app/`:
+```bash
+flutter pub get
+flutter run --dart-define=ETTMS_BASE_URL=http://10.0.2.2:8000
+```

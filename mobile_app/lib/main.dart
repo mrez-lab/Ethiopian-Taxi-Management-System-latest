@@ -208,9 +208,81 @@ class _AuthScreenState extends State<AuthScreen> {
             onPressed: _loading ? null : _submit,
             child: Text(_isRegister ? s.register : s.signIn),
           ),
+          if (!_isRegister)
+            TextButton(
+              onPressed: _showForgotPasswordDialog,
+              child: Text(s.forgotPassword),
+            ),
         ],
       ),
     );
+  }
+
+  Future<void> _showForgotPasswordDialog() async {
+    final s = widget.strings;
+    final emailCtrl = TextEditingController(text: _emailCtrl.text.trim());
+    final codeCtrl = TextEditingController();
+    final newPwCtrl = TextEditingController();
+    String statusMsg = '';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text(s.resetPassword),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: emailCtrl, decoration: InputDecoration(labelText: s.email)),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    try {
+                      final r = await widget.api.requestPasswordReset(emailCtrl.text.trim());
+                      setDlgState(() => statusMsg = r['detail']?.toString() ?? 'Sent.');
+                    } catch (e) {
+                      setDlgState(() => statusMsg = e.toString());
+                    }
+                  },
+                  child: Text(s.sendCode),
+                ),
+                TextField(controller: codeCtrl, decoration: InputDecoration(labelText: s.otpCode)),
+                TextField(
+                  controller: newPwCtrl,
+                  obscureText: true,
+                  decoration: InputDecoration(labelText: s.newPassword),
+                ),
+                if (statusMsg.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(statusMsg, style: const TextStyle(fontSize: 12)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            FilledButton(
+              onPressed: () async {
+                try {
+                  final r = await widget.api.confirmPasswordReset(
+                    email: emailCtrl.text.trim(),
+                    code: codeCtrl.text.trim(),
+                    newPassword: newPwCtrl.text,
+                  );
+                  setDlgState(() => statusMsg = r['detail']?.toString() ?? 'Updated.');
+                } catch (e) {
+                  setDlgState(() => statusMsg = e.toString());
+                }
+              },
+              child: Text(s.resetPassword),
+            ),
+          ],
+        ),
+      ),
+    );
+    emailCtrl.dispose();
+    codeCtrl.dispose();
+    newPwCtrl.dispose();
   }
 }
 
@@ -246,6 +318,8 @@ class _BookingScreenState extends State<BookingScreen> {
   String _status = 'IDLE';
   String? _estimateSummary;
   String? _error;
+  String? _userEmail;
+  bool _emailVerified = true;
   Map<String, dynamic>? _activeBooking;
   final WsTrackingService _ws = WsTrackingService();
   StreamSubscription? _wsSub;
@@ -258,6 +332,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
   Future<void> _loadDefaults() async {
     try {
+      final me = await widget.api.getMe();
       final comps = await widget.api.listCompanies();
       final brs = await widget.api.listBranches();
       if (!mounted) return;
@@ -273,6 +348,8 @@ class _BookingScreenState extends State<BookingScreen> {
         }
       }
       setState(() {
+        _userEmail = me['email']?.toString();
+        _emailVerified = me['email_verified'] == true;
         _companyId = compId;
         _branchId = branchId;
         _error = (compId == null || branchId == null)
@@ -282,6 +359,58 @@ class _BookingScreenState extends State<BookingScreen> {
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     }
+  }
+
+  Future<void> _showVerifyEmailDialog() async {
+    final s = widget.strings;
+    final codeCtrl = TextEditingController();
+    String msg = '';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text(s.verifyEmail),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(s.emailUnverifiedBanner),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () async {
+                  if (_userEmail == null) return;
+                  try {
+                    final r = await widget.api.requestEmailVerification(_userEmail!);
+                    setDlgState(() => msg = r['detail']?.toString() ?? 'Sent.');
+                  } catch (e) {
+                    setDlgState(() => msg = e.toString());
+                  }
+                },
+                child: Text(s.sendCode),
+              ),
+              TextField(controller: codeCtrl, decoration: InputDecoration(labelText: s.otpCode)),
+              if (msg.isNotEmpty) ...[const SizedBox(height: 8), Text(msg, style: const TextStyle(fontSize: 12))],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            FilledButton(
+              onPressed: () async {
+                if (_userEmail == null) return;
+                try {
+                  await widget.api.confirmEmailVerification(email: _userEmail, code: codeCtrl.text.trim());
+                  if (mounted) setState(() => _emailVerified = true);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                } catch (e) {
+                  setDlgState(() => msg = e.toString());
+                }
+              },
+              child: Text(s.verifyEmail),
+            ),
+          ],
+        ),
+      ),
+    );
+    codeCtrl.dispose();
   }
 
   Future<void> _estimate() async {
@@ -421,6 +550,27 @@ class _BookingScreenState extends State<BookingScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (!_emailVerified)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFF59E0B)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.emailUnverifiedBanner,
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
+                          ),
+                        ),
+                        TextButton(onPressed: _showVerifyEmailDialog, child: Text(s.verifyEmail)),
+                      ],
+                    ),
+                  ),
                 DropdownButtonFormField<String>(
                   initialValue: _serviceType,
                   items: [

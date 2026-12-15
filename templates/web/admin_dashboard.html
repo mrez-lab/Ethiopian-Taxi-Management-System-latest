@@ -417,6 +417,69 @@
         </div>
       </div>
 
+      <!-- Bookings & Contract Proposals -->
+      <div class="card">
+        <h2>
+          <span data-i18n="sec_bookings_ops">Bookings &amp; Contract Proposals</span>
+          <button class="btn btn-secondary btn-sm" onclick="loadOperationsPanels()" data-i18n="btn_refresh">Refresh</button>
+        </h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Reference</th>
+              <th>Service</th>
+              <th>Route</th>
+              <th>Status</th>
+              <th class="num">Price (ETB)</th>
+              <th class="num">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-bookings-ops"></tbody>
+        </table>
+      </div>
+
+      <!-- Fare Adjustments -->
+      <div class="card">
+        <h2>
+          <span data-i18n="sec_fare_adjustments">Fare Adjustments</span>
+          <span style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="toggleAdjForm()" data-i18n="btn_new_adjustment">+ Request Adjustment</button>
+          </span>
+        </h2>
+        <div id="adj-form-panel" class="hidden" style="background:var(--matt-soft);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+          <div class="grid-2" style="gap:10px;">
+            <div>
+              <label style="margin-top:0;">Trip ID (UUID)</label>
+              <input id="adj-trip-id" placeholder="Completed trip UUID" />
+            </div>
+            <div>
+              <label style="margin-top:0;">Adjusted Fare (ETB)</label>
+              <input id="adj-fare-etb" type="number" min="0" step="0.01" placeholder="e.g. 250.00" />
+            </div>
+          </div>
+          <label>Reason</label>
+          <input id="adj-reason" placeholder="e.g. Approved detour or meter correction" />
+          <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button class="btn btn-ok btn-sm" onclick="submitFareAdjustment()">Submit Adjustment</button>
+            <button class="btn btn-secondary btn-sm" onclick="toggleAdjForm()">Cancel</button>
+            <span id="adj-form-msg" style="font-size:0.84rem;color:var(--danger);font-weight:600;"></span>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Trip</th>
+              <th class="num">Original (ETB)</th>
+              <th class="num">Adjusted (ETB)</th>
+              <th>Reason</th>
+              <th>Status</th>
+              <th class="num">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-fare-adjustments"></tbody>
+        </table>
+      </div>
+
       <!-- Recent Audit Logs (Objective 11) -->
       <div class="card">
         <h2 data-i18n="sec_audit_logs">Recent System Audit Events</h2>
@@ -508,7 +571,10 @@
         col_action: "Action",
         col_target: "Target",
         no_data: "No records yet.",
-        audit_restricted: "Audit log access requires an Admin role."
+        audit_restricted: "Audit log access requires an Admin role.",
+        sec_bookings_ops: "Bookings & Contract Proposals",
+        sec_fare_adjustments: "Fare Adjustments",
+        btn_new_adjustment: "+ Request Adjustment"
       },
       am: {
         app_title: "የETTMS አስተዳዳሪ እና የስርዓት ጤና",
@@ -581,7 +647,10 @@
         col_action: "ድርጊት",
         col_target: "ዒላማ",
         no_data: "እስካሁን ምንም መረጃ የለም።",
-        audit_restricted: "የኦዲት መዝገብ ለማየት የአስተዳዳሪ ፈቃድ ያስፈልጋል።"
+        audit_restricted: "የኦዲት መዝገብ ለማየት የአስተዳዳሪ ፈቃድ ያስፈልጋል።",
+        sec_bookings_ops: "ትዕዛዞች እና የኮንትራት ጥያቄዎች",
+        sec_fare_adjustments: "የታሪፍ ማስተካከያዎች",
+        btn_new_adjustment: "+ ማስተካከያ ጠይቅ"
       }
     };
 
@@ -950,9 +1019,126 @@
             `<tr><td colspan="4" class="empty-note">${esc(msg)}</td></tr>`;
         }
 
+        await loadOperationsPanels();
         document.getElementById("last-updated-time").textContent = new Date().toLocaleTimeString();
       } catch (e) {
         console.error(e);
+      }
+    }
+
+    function toggleAdjForm() {
+      const panel = document.getElementById("adj-form-panel");
+      if (panel) panel.classList.toggle("hidden");
+    }
+
+    async function bookingOpsAction(bookingId, action) {
+      try {
+        if (action === "confirm") {
+          await apiFetch(`/api/v1/bookings/${encodeURIComponent(bookingId)}/confirm/`, { method: "POST", body: JSON.stringify({}) });
+        } else if (action === "auto_dispatch") {
+          await apiFetch("/api/v1/dispatch/auto/", { method: "POST", body: JSON.stringify({ booking: bookingId }) });
+        }
+        await loadAllStats();
+      } catch (e) {
+        alert(e.message || `Could not perform ${action}.`);
+      }
+    }
+
+    async function adjAction(adjId, action) {
+      try {
+        const body = action === "reject" ? { reason: prompt("Rejection reason (optional):") || "" } : {};
+        await apiFetch(`/api/v1/fare-adjustments/${encodeURIComponent(adjId)}/${action}/`, {
+          method: "POST",
+          body: JSON.stringify(body)
+        });
+        await loadOperationsPanels();
+      } catch (e) {
+        alert(e.message || `Could not ${action} adjustment.`);
+      }
+    }
+
+    async function submitFareAdjustment() {
+      const msgEl = document.getElementById("adj-form-msg");
+      msgEl.textContent = "";
+      const trip = document.getElementById("adj-trip-id").value.trim();
+      const adjusted_fare_etb = document.getElementById("adj-fare-etb").value.trim();
+      const reason = document.getElementById("adj-reason").value.trim();
+      if (!trip || !adjusted_fare_etb || !reason) {
+        msgEl.textContent = "Trip ID, adjusted fare, and reason are required.";
+        return;
+      }
+      try {
+        await apiFetch("/api/v1/fare-adjustments/request_adjustment/", {
+          method: "POST",
+          body: JSON.stringify({ trip, adjusted_fare_etb, reason })
+        });
+        document.getElementById("adj-trip-id").value = "";
+        document.getElementById("adj-fare-etb").value = "";
+        document.getElementById("adj-reason").value = "";
+        document.getElementById("adj-form-panel").classList.add("hidden");
+        await loadOperationsPanels();
+      } catch (e) {
+        msgEl.textContent = e.message || "Could not submit fare adjustment.";
+      }
+    }
+
+    async function loadOperationsPanels() {
+      if (!authToken) return;
+      const canOps = ["SUPER_ADMIN", "COMPANY_ADMIN", "REGIONAL_MANAGER", "BRANCH_MANAGER", "DISPATCHER"].includes(currentUserRole);
+      try {
+        const bkResp = await apiFetch("/api/v1/bookings/");
+        const bookings = Array.isArray(bkResp) ? bkResp : (bkResp.results || []);
+        const activeBookings = bookings.filter((b) => ["REQUESTED", "QUOTED", "CONFIRMED", "ASSIGNED"].includes(b.status));
+        renderRows(
+          "tbl-bookings-ops",
+          activeBookings.slice(0, 15).map((b) => {
+            const price = b.contract_agreed_price_etb || b.estimated_fare_etb || "—";
+            let btns = "";
+            if (canOps && ["REQUESTED", "QUOTED"].includes(b.status)) {
+              btns += `<button class="btn btn-ok btn-sm" onclick="bookingOpsAction('${esc(b.id)}','confirm')">Confirm</button> `;
+            }
+            if (canOps && b.status === "CONFIRMED") {
+              btns += `<button class="btn btn-sm" onclick="bookingOpsAction('${esc(b.id)}','auto_dispatch')">Auto-Dispatch</button>`;
+            }
+            return `<tr>
+              <td><code>${esc(b.reference_code)}</code></td>
+              <td>${esc(b.service_type)}</td>
+              <td>${esc(b.pickup_address)} → ${esc(b.destination_address)}</td>
+              <td><span class="status-pill ${pillClass(b.status)}">${esc(b.status)}</span></td>
+              <td class="num">${esc(price)}</td>
+              <td class="num">${btns || '<span class="empty-note">—</span>'}</td>
+            </tr>`;
+          }).join(""),
+          6
+        );
+      } catch (e) {
+        renderRows("tbl-bookings-ops", "", 6);
+      }
+      try {
+        const adjResp = await apiFetch("/api/v1/fare-adjustments/");
+        const adjs = Array.isArray(adjResp) ? adjResp : (adjResp.results || []);
+        const canApprove = ["SUPER_ADMIN", "COMPANY_ADMIN", "FINANCE_STAFF", "REGIONAL_MANAGER", "BRANCH_MANAGER"].includes(currentUserRole);
+        renderRows(
+          "tbl-fare-adjustments",
+          adjs.slice(0, 15).map((a) => {
+            const btns = canApprove && a.status === "PENDING"
+              ? `<button class="btn btn-ok btn-sm" onclick="adjAction('${esc(a.id)}','approve')">Approve</button>
+                 <button class="btn btn-danger btn-sm" onclick="adjAction('${esc(a.id)}','reject')">Reject</button>`
+              : `<span class="empty-note">—</span>`;
+            return `<tr>
+              <td><code>${esc(String(a.trip || "").slice(0, 8))}</code></td>
+              <td class="num">${esc(a.original_fare_etb)}</td>
+              <td class="num">${esc(a.adjusted_fare_etb)}</td>
+              <td>${esc(a.reason)}</td>
+              <td><span class="status-pill ${pillClass(a.status)}">${esc(a.status)}</span></td>
+              <td class="num">${btns}</td>
+            </tr>`;
+          }).join(""),
+          6
+        );
+      } catch (adjErr) {
+        const msg = adjErr && adjErr.status === 403 ? "Finance or Admin role required." : (adjErr.message || "Could not load fare adjustments.");
+        document.getElementById("tbl-fare-adjustments").innerHTML = `<tr><td colspan="6" class="empty-note">${esc(msg)}</td></tr>`;
       }
     }
 
@@ -996,6 +1182,8 @@
                   radius: 8, fillColor: "#073737", color: "#FDFFD4", weight: 2, fillOpacity: 0.95
                 }).bindPopup(`<strong>Driver</strong><br>GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`).addTo(driverMarkersLayer);
               }
+            } else if (msg.event === "booking_status" || msg.event === "dispatch_offer") {
+              loadOperationsPanels();
             }
           } catch (_) {}
         };

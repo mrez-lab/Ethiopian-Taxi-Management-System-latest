@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import decorators, permissions, serializers, status, viewsets
@@ -134,6 +135,8 @@ class BookingViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         if user.role == UserRole.CUSTOMER:
+            if getattr(settings, "REQUIRE_EMAIL_VERIFICATION_FOR_BOOKING", False) and not user.email_verified:
+                raise DRFPermissionDenied("Please verify your email address before requesting a ride.")
             serializer.save(customer=user.customer_profile, currency=serializer.validated_data["company"].default_currency)
             return
         if user.role in {UserRole.DRIVER, UserRole.FINANCE_STAFF}:

@@ -146,13 +146,55 @@ class GoogleMapsRoutingProvider(BaseRoutingProvider):
         leg = payload["routes"][0]["legs"][0]
         distance_km = max(_quantize_km(leg["distance"]["value"] / 1000.0), Decimal("0.10"))
         duration_minutes = max(1, int(round(leg["duration"]["value"] / 60.0)))
+        encoded = payload["routes"][0].get("overview_polyline", {}).get("points", "")
+        geometry = _decode_google_polyline(encoded) if encoded else None
         return RouteEstimate(
             distance_km=distance_km,
             duration_minutes=duration_minutes,
             provider=self.provider_name,
-            geometry_geojson=None,
+            geometry_geojson=geometry,
             is_fallback_estimate=False,
         )
+
+
+def _decode_google_polyline(encoded: str) -> dict | None:
+    """Decode a Google encoded polyline string into GeoJSON LineString ([lon, lat] pairs)."""
+    coords: list[list[float]] = []
+    index = 0
+    lat = 0
+    lng = 0
+    length = len(encoded)
+    try:
+        while index < length:
+            shift = 0
+            result = 0
+            while True:
+                b = ord(encoded[index]) - 63
+                index += 1
+                result |= (b & 0x1F) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            dlat = ~(result >> 1) if (result & 1) else (result >> 1)
+            lat += dlat
+
+            shift = 0
+            result = 0
+            while True:
+                b = ord(encoded[index]) - 63
+                index += 1
+                result |= (b & 0x1F) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            dlng = ~(result >> 1) if (result & 1) else (result >> 1)
+            lng += dlng
+            coords.append([round(lng / 1e5, 6), round(lat / 1e5, 6)])
+    except (IndexError, ValueError):
+        return None
+    if len(coords) < 2:
+        return None
+    return {"type": "LineString", "coordinates": coords}
 
 
 class HaversineFallbackProvider(BaseRoutingProvider):

@@ -124,7 +124,7 @@
     }
   </style>
 </head>
-<body>
+<body data-google-client-id="{{ google_client_id }}">
   <header>
     <div class="brand">
       <div class="brand-badge">ET</div>
@@ -167,6 +167,20 @@
           <div style="margin-top:14px;">
             <button class="btn" style="width:100%;" onclick="signInDriver()" data-i18n="signInBtn">Sign In</button>
           </div>
+          <div style="margin-top:8px;">
+            <button type="button" class="btn btn-secondary" style="padding:5px 10px; font-size:0.8rem;" onclick="toggleDriverForgotPw()" data-i18n="forgotPwLink">Forgot password?</button>
+          </div>
+          <div id="driver-forgot-panel" class="hidden" style="margin-top:10px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--matt-soft);">
+            <label style="margin-top:0;">Email Address</label>
+            <input id="drv-reset-email" type="email" placeholder="driver@company.et" />
+            <button type="button" class="btn btn-secondary" style="margin-top:8px; padding:6px 10px; font-size:0.8rem;" onclick="requestDriverPwReset()">Send Reset Code</button>
+            <label>6-Digit Code</label>
+            <input id="drv-reset-code" placeholder="123456" />
+            <label>New Password (min 10 chars)</label>
+            <input id="drv-reset-newpw" type="password" placeholder="••••••••••" />
+            <button type="button" class="btn" style="margin-top:8px; padding:6px 10px; font-size:0.8rem;" onclick="confirmDriverPwReset()">Update Password</button>
+            <div id="drv-reset-status" style="font-size:0.82rem; font-weight:600; margin-top:6px;"></div>
+          </div>
         </div>
 
         <div id="driver-register-pane" class="hidden">
@@ -201,6 +215,17 @@
 
     <!-- DRIVER DASHBOARD -->
     <div id="app-screen" class="hidden">
+      <div id="email-verify-banner" class="hidden" style="margin-bottom:14px; padding:12px 16px; border-radius:10px; background:#FEF3C7; border:1px solid #F59E0B; color:#92400E;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div><strong>Please verify your email address.</strong> <span style="font-size:0.82rem;">Enter the 6-digit code sent to your email.</span></div>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <input id="drv-verify-otp" placeholder="6-digit code" style="width:125px; margin:0; padding:6px 10px;" />
+            <button type="button" class="btn" style="padding:6px 10px; font-size:0.8rem;" onclick="confirmDriverEmailOtp()">Verify</button>
+            <button type="button" class="btn btn-secondary" style="padding:6px 10px; font-size:0.8rem;" onclick="resendDriverEmailOtp()">Resend</button>
+          </div>
+        </div>
+        <div id="drv-verify-status" style="font-size:0.82rem; font-weight:600; margin-top:6px;"></div>
+      </div>
       <div class="nav-tabs">
         <button class="nav-tab active" onclick="showTab('dispatch', this)" data-i18n="tabDispatch">Dispatch & Map</button>
         <button class="nav-tab" onclick="showTab('trips', this)" data-i18n="tabTrips">My Trips & Earnings</button>
@@ -330,7 +355,8 @@
         mapHeading: "Driver Map",
         streetBtn: "Street",
         satBtn: "Satellite",
-        profilePicHint: "Click the + button to upload or change your photo."
+        profilePicHint: "Click the + button to upload or change your photo.",
+        forgotPwLink: "Forgot password?"
       },
       am: {
         title: "የአሽከርካሪ መተግበሪያ (ETTMS)",
@@ -363,7 +389,8 @@
         mapHeading: "የአሽከርካሪ ካርታ",
         streetBtn: "መንገድ",
         satBtn: "ሳተላይት",
-        profilePicHint: "ፎቶ ለመስቀል ወይም ለመቀየር የ + ምልክቱን ይጫኑ።"
+        profilePicHint: "ፎቶ ለመስቀል ወይም ለመቀየር የ + ምልክቱን ይጫኑ።",
+        forgotPwLink: "የይለፍ ቃል ረስተዋል?"
       }
     };
 
@@ -397,6 +424,86 @@
     let gpsWatchId = null;
     let gpsIntervalId = null;
     let dashboardPollId = null;
+    let offersWs = null;
+    let currentUserEmail = "";
+
+    function connectOffersSocket() {
+      if (!authToken || typeof WebSocket === "undefined") return;
+      if (offersWs) { offersWs.close(); offersWs = null; }
+      const proto = window.location.protocol === "https:" ? "wss" : "ws";
+      try {
+        offersWs = new WebSocket(
+          `${proto}://${window.location.host}/ws/driver/offers/`,
+          ["ettms-auth", `token.${authToken}`]
+        );
+        offersWs.onmessage = (evt) => {
+          try {
+            const msg = JSON.parse(evt.data);
+            if (msg.event === "dispatch_offer") {
+              loadDriverDashboard();
+            }
+          } catch (_) {}
+        };
+        offersWs.onclose = () => { offersWs = null; };
+      } catch (_) {}
+    }
+
+    function toggleDriverForgotPw() {
+      const panel = document.getElementById("driver-forgot-panel");
+      if (panel) panel.classList.toggle("hidden");
+    }
+
+    async function requestDriverPwReset() {
+      const email = document.getElementById("drv-reset-email").value.trim();
+      const st = document.getElementById("drv-reset-status");
+      const res = await fetch("/api/v1/auth/password-reset/request/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email })
+      });
+      const data = await readJsonSafe(res);
+      st.textContent = formatApiError(data);
+    }
+
+    async function confirmDriverPwReset() {
+      const email = document.getElementById("drv-reset-email").value.trim();
+      const code = document.getElementById("drv-reset-code").value.trim();
+      const new_password = document.getElementById("drv-reset-newpw").value;
+      const st = document.getElementById("drv-reset-status");
+      const res = await fetch("/api/v1/auth/password-reset/confirm/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, code, new_password })
+      });
+      const data = await readJsonSafe(res);
+      st.textContent = formatApiError(data);
+    }
+
+    async function resendDriverEmailOtp() {
+      const st = document.getElementById("drv-verify-status");
+      if (!currentUserEmail) return;
+      const res = await fetch("/api/v1/auth/verify-email/request/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: currentUserEmail })
+      });
+      const data = await readJsonSafe(res);
+      st.textContent = formatApiError(data);
+    }
+
+    async function confirmDriverEmailOtp() {
+      const st = document.getElementById("drv-verify-status");
+      const code = document.getElementById("drv-verify-otp").value.trim();
+      const res = await fetch("/api/v1/auth/verify-email/confirm/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: currentUserEmail, code })
+      });
+      const data = await readJsonSafe(res);
+      if (!res.ok) { st.textContent = formatApiError(data); return; }
+      st.textContent = "Email verified.";
+      document.getElementById("email-verify-banner").classList.add("hidden");
+    }
 
     function headers() {
       const h = { "Content-Type": "application/json" };
@@ -570,6 +677,10 @@
     }
 
     function stopDriverBackgroundTasks() {
+      if (offersWs) {
+        offersWs.close();
+        offersWs = null;
+      }
       if (gpsWatchId !== null && navigator.geolocation) {
         navigator.geolocation.clearWatch(gpsWatchId);
         gpsWatchId = null;
@@ -590,12 +701,14 @@
       authToken = "";
       driverProfile = null;
       activeTrip = null;
+      currentUserEmail = "";
       hasCenteredDriverMap = false;
       localStorage.removeItem("ettms_driver_token");
       document.getElementById("app-screen").classList.add("hidden");
       document.getElementById("auth-screen").classList.remove("hidden");
       document.getElementById("logout-btn").classList.add("hidden");
       document.getElementById("header-avatar").classList.add("hidden");
+      document.getElementById("email-verify-banner").classList.add("hidden");
       document.getElementById("driver-badge").textContent = "";
     }
 
@@ -605,8 +718,9 @@
       document.getElementById("logout-btn").classList.remove("hidden");
       initMap();
       loadDriverDashboard();
+      connectOffersSocket();
       if (dashboardPollId) clearInterval(dashboardPollId);
-      dashboardPollId = setInterval(() => { if (authToken) loadDriverDashboard(); }, 8000);
+      dashboardPollId = setInterval(() => { if (authToken) loadDriverDashboard(); }, 30000);
     }
 
     async function confirmCashPayment(paymentId) {
@@ -647,9 +761,12 @@
           return;
         }
         document.getElementById("driver-badge").textContent = `${me.full_name || me.email} (${me.role})`;
+        currentUserEmail = me.email || "";
+        const vBanner = document.getElementById("email-verify-banner");
+        if (vBanner) vBanner.classList.toggle("hidden", Boolean(me.email_verified));
         renderAvatar(me);
         document.getElementById("profile-details").innerHTML =
-          `<strong>Name:</strong> ${esc(me.full_name)}<br><strong>Email:</strong> ${esc(me.email)}<br><strong>Phone:</strong> ${esc(me.phone_number)}<br><strong>Role:</strong> ${esc(me.role)}`;
+          `<strong>Name:</strong> ${esc(me.full_name)}<br><strong>Email:</strong> ${esc(me.email)} <span class="status-pill">${me.email_verified ? "Verified" : "Unverified"}</span><br><strong>Phone:</strong> ${esc(me.phone_number)}<br><strong>Role:</strong> ${esc(me.role)}`;
       }
       if (drvRes.ok) {
         const dData = await readJsonSafe(drvRes);

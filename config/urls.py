@@ -10,11 +10,18 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 
 from apps.accounts.views import (
+    AuthSessionListView,
+    AuthSessionRevokeView,
+    ConfirmEmailVerificationView,
+    ConfirmPasswordResetView,
+    GoogleSignInView,
     LoginView,
     LogoutView,
     MeView,
     RegisterCustomerView,
     RegisterDriverView,
+    RequestEmailVerificationView,
+    RequestPasswordResetView,
 )
 from apps.audit.views import AuditLogViewSet
 from apps.bookings.views import BookingViewSet
@@ -25,6 +32,8 @@ from apps.drivers.views import DriverLocationViewSet, DriverProfileViewSet
 from apps.locations.views import (
     AdministrativeRegionViewSet,
     CityViewSet,
+    GeocodeProxyAPIView,
+    ReverseGeocodeProxyAPIView,
     RouteEstimateAPIView,
     ServiceZoneViewSet,
 )
@@ -83,6 +92,15 @@ urlpatterns = [
     path("api/v1/auth/login/", LoginView.as_view(), name="auth-login"),
     path("api/v1/auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("api/v1/auth/me/", MeView.as_view(), name="auth-me"),
+    path("api/v1/auth/google/", GoogleSignInView.as_view(), name="auth-google"),
+    path("api/v1/auth/sessions/", AuthSessionListView.as_view(), name="auth-sessions"),
+    path("api/v1/auth/sessions/<uuid:pk>/", AuthSessionRevokeView.as_view(), name="auth-session-revoke"),
+    path("api/v1/auth/verify-email/request/", RequestEmailVerificationView.as_view(), name="auth-verify-email-request"),
+    path("api/v1/auth/verify-email/confirm/", ConfirmEmailVerificationView.as_view(), name="auth-verify-email-confirm"),
+    path("api/v1/auth/password-reset/request/", RequestPasswordResetView.as_view(), name="auth-password-reset-request"),
+    path("api/v1/auth/password-reset/confirm/", ConfirmPasswordResetView.as_view(), name="auth-password-reset-confirm"),
+    path("api/v1/locations/geocode/", GeocodeProxyAPIView.as_view(), name="locations-geocode"),
+    path("api/v1/locations/reverse-geocode/", ReverseGeocodeProxyAPIView.as_view(), name="locations-reverse-geocode"),
     path("api/v1/locations/route-estimate/", RouteEstimateAPIView.as_view(), name="locations-route-estimate"),
     path("api/v1/pricing/estimate/", FareEstimateAPIView.as_view(), name="pricing-estimate"),
     path("api/v1/pricing/vehicle-categories/", VehicleCategoryListAPIView.as_view(), name="pricing-vehicle-categories"),

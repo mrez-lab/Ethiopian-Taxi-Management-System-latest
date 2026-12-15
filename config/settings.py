@@ -74,6 +74,7 @@ if USE_POSTGIS:
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.audit.middleware.AuditRequestContextMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -169,9 +170,34 @@ ENABLE_SIMULATED_METER_DEV_ONLY = _env_bool("ENABLE_SIMULATED_METER_DEV_ONLY", d
 ENABLE_MOCK_PAYMENT_PROVIDER_DEV_ONLY = _env_bool("ENABLE_MOCK_PAYMENT_PROVIDER_DEV_ONLY", default=DEBUG)
 SERVE_STATIC_AND_MEDIA = _env_bool("SERVE_STATIC_AND_MEDIA", default=DEBUG)
 ALLOW_WS_QUERY_TOKEN = _env_bool("ALLOW_WS_QUERY_TOKEN", default=DEBUG)
+REQUIRE_EMAIL_VERIFICATION_FOR_BOOKING = _env_bool("REQUIRE_EMAIL_VERIFICATION_FOR_BOOKING", default=False)
+AUTH_TOKEN_TTL_HOURS = int(os.environ.get("AUTH_TOKEN_TTL_HOURS", "168"))
+EMAIL_OTP_TTL_MINUTES = int(os.environ.get("EMAIL_OTP_TTL_MINUTES", "15"))
+GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
 DRIVER_LOCATION_MIN_INTERVAL_SECONDS = int(os.environ.get("DRIVER_LOCATION_MIN_INTERVAL_SECONDS", "5"))
 FARE_RULE_CACHE_TTL_SECONDS = int(os.environ.get("FARE_RULE_CACHE_TTL_SECONDS", "60"))
 ROUTING_CACHE_TTL_SECONDS = int(os.environ.get("ROUTING_CACHE_TTL_SECONDS", "300"))
+GEOCODING_BASE_URL = os.environ.get("GEOCODING_BASE_URL", "https://nominatim.openstreetmap.org").rstrip("/")
+GEOCODING_CACHE_TTL_SECONDS = int(os.environ.get("GEOCODING_CACHE_TTL_SECONDS", "86400"))
+GEOCODING_USER_AGENT = os.environ.get("GEOCODING_USER_AGENT", "ETTMS/1.0 (+https://example.com)")
+NUM_PROXIES = int(os.environ.get("NUM_PROXIES", "0"))
+
+# Email configuration (console backend in dev; SMTP / Gmail App Password in production)
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend"
+    if DEBUG
+    else "django.core.mail.backends.smtp.EmailBackend",
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = _env_bool("EMAIL_USE_TLS", default=True)
+EMAIL_USE_SSL = _env_bool("EMAIL_USE_SSL", default=False)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "no-reply@ettms.local")
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "10"))
+FRONTEND_BASE_URL = os.environ.get("FRONTEND_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 
 # Security hardening (controlled via env for HTTPS deployments)
 CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=not DEBUG)
@@ -198,7 +224,7 @@ X_FRAME_OPTIONS = "DENY"
 # Django REST Framework
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
+        "apps.accounts.authentication.ExpiringMultiDeviceTokenAuthentication",
         "apps.accounts.authentication.TokenAwareSessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
@@ -222,7 +248,9 @@ REST_FRAMEWORK = {
         "auth": os.environ.get("DRF_AUTH_THROTTLE_RATE", "20/hour"),
         "payments": "60/hour",
         "gps": os.environ.get("DRF_GPS_THROTTLE_RATE", "120/minute"),
+        "geocode": os.environ.get("DRF_GEOCODE_THROTTLE_RATE", "60/minute"),
     },
+    "NUM_PROXIES": NUM_PROXIES,
     "COERCE_DECIMAL_TO_STRING": True,
 }
 
@@ -257,7 +285,7 @@ LOGGING = {
     },
 }
 
-# Real-time WebSocket Channel Layers (Redis in production, InMemory fallback for local/tests)
+# Real-time WebSocket Channel Layers & Cache (Redis in production, InMemory fallback for local/tests)
 REDIS_URL = os.environ.get("REDIS_URL", "").strip()
 if REDIS_URL:
     CHANNEL_LAYERS = {
@@ -266,10 +294,22 @@ if REDIS_URL:
             "CONFIG": {"hosts": [REDIS_URL]},
         }
     }
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+        }
+    }
 else:
     CHANNEL_LAYERS = {
         "default": {
             "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "ettms-local",
         }
     }
 

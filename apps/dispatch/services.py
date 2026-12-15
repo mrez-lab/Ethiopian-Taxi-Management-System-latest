@@ -16,6 +16,7 @@ from apps.bookings.services import transition_booking_status
 from apps.dispatch.models import DispatchAssignment
 from apps.drivers.models import DriverLocation, DriverProfile
 from apps.trips.models import Trip
+from apps.trips.realtime import broadcast_dispatch_offer
 from apps.vehicles.models import DriverVehicleAssignment, Vehicle
 
 
@@ -137,6 +138,7 @@ def manual_dispatch(
             "mode": DispatchAssignment.Mode.MANUAL,
         },
     )
+    transaction.on_commit(lambda: broadcast_dispatch_offer(assignment))
     return assignment
 
 
@@ -256,6 +258,7 @@ def auto_dispatch(*, booking: Booking, actor=None) -> DispatchAssignment:
             "mode": DispatchAssignment.Mode.AUTO,
         },
     )
+    transaction.on_commit(lambda: broadcast_dispatch_offer(assignment))
     return assignment
 
 

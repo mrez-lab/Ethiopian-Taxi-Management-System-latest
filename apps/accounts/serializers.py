@@ -14,6 +14,7 @@ from apps.customers.models import CustomerProfile
 
 class UserSerializer(serializers.ModelSerializer):
     profile_picture_url = serializers.SerializerMethodField()
+    google_linked = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -29,6 +30,9 @@ class UserSerializer(serializers.ModelSerializer):
             "preferred_language",
             "profile_picture",
             "profile_picture_url",
+            "email_verified",
+            "email_verified_at",
+            "google_linked",
             "is_active",
             "created_at",
         ]
@@ -38,6 +42,9 @@ class UserSerializer(serializers.ModelSerializer):
             "company",
             "assigned_region",
             "assigned_branch",
+            "email_verified",
+            "email_verified_at",
+            "google_linked",
             "is_active",
             "created_at",
             "profile_picture_url",
@@ -47,6 +54,9 @@ class UserSerializer(serializers.ModelSerializer):
         if not obj.profile_picture:
             return None
         return obj.profile_picture.url
+
+    def get_google_linked(self, obj: User) -> bool:
+        return bool(obj.google_sub)
 
 
 class CustomerRegistrationSerializer(serializers.Serializer):

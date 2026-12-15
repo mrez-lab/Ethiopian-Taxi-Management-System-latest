@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from apps.audit.middleware import get_current_client_ip
 from apps.audit.models import AuditLog
 
 REDACTED_TOKENS = {
@@ -78,5 +79,5 @@ def log_audit_event(
         target_id=str(target_id),
         before_data=sanitize_metadata(before_data),
         after_data=sanitize_metadata(after_data),
-        ip_address=ip_address,
+        ip_address=ip_address if ip_address is not None else get_current_client_ip(),
     )

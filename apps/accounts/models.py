@@ -113,6 +113,9 @@ class User(AbstractBaseUser, PermissionsMixin):
         default=LanguageChoice.ENGLISH,
     )
     profile_picture = models.FileField(upload_to="profile_pictures/", null=True, blank=True)
+    email_verified = models.BooleanField(default=False, db_index=True)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+    google_sub = models.CharField(max_length=128, null=True, blank=True, unique=True, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -142,3 +145,52 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self) -> str:
         return f"{self.full_name} <{self.email}> ({self.role})"
+
+
+class UserAuthToken(models.Model):
+    """Multi-device expiring API token stored strictly as a SHA-256 hash."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="auth_tokens")
+    key_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    device_label = models.CharField(max_length=120, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(db_index=True)
+    is_revoked = models.BooleanField(default=False, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "is_revoked", "expires_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"Token({self.user.email}, label={self.device_label or 'default'}, revoked={self.is_revoked})"
+
+
+class EmailVerificationCode(models.Model):
+    """One-time hashed email verification / password reset OTP and link token."""
+
+    class Purpose(models.TextChoices):
+        EMAIL_VERIFY = "EMAIL_VERIFY", _("Email Verification")
+        PASSWORD_RESET = "PASSWORD_RESET", _("Password Reset")
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="verification_codes")
+    purpose = models.CharField(max_length=24, choices=Purpose.choices, db_index=True)
+    code_hash = models.CharField(max_length=64, db_index=True)
+    token_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    expires_at = models.DateTimeField(db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "purpose", "used_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"EmailCode({self.user.email}, {self.purpose}, used={self.used_at is not None})"
