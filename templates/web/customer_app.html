@@ -8,15 +8,22 @@
   <style>
     :root {
       --shrub: #073737;
-      --shrub-mid: #0c4d4d;
+      --shrub-mid: #0e5353;
       --shrub-light: #146666;
-      --matt: #FDFFD4;
-      --matt-soft: #f6f8c8;
+      --gold: #eab308;
+      --gold-dark: #ca8a04;
+      --matt: #f3f6f5;
+      --matt-soft: #e6ece9;
+      --surface-hover: #d9e2de;
+      --on-shrub: #f8faf9;
       --card: #ffffff;
-      --text: #073737;
-      --muted: #3f5e5e;
-      --border: #cfd6a8;
-      --danger: #a62639;
+      --text: #0c2929;
+      --muted: #466161;
+      --border: #c7d3ce;
+      --border-input: #7d958e;
+      --ok: #0e6b47;
+      --warn: #b45309;
+      --danger: #b42318;
     }
     * { box-sizing: border-box; }
     body {
@@ -28,14 +35,15 @@
     }
     header {
       background: linear-gradient(135deg, var(--shrub), var(--shrub-mid));
-      color: var(--matt);
+      color: var(--on-shrub);
       padding: 12px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      box-shadow: 0 3px 12px rgba(7, 55, 55, 0.18);
+      border-bottom: 3px solid var(--gold);
+      box-shadow: 0 3px 14px rgba(7, 55, 55, 0.16);
     }
     .brand {
       display: flex;
@@ -43,7 +51,7 @@
       gap: 10px;
     }
     .brand-badge {
-      background: var(--matt);
+      background: var(--gold);
       color: var(--shrub);
       width: 36px;
       height: 36px;
@@ -52,8 +60,9 @@
       place-items: center;
       font-weight: 800;
       font-size: 1.05rem;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
     }
-    .brand h1 { margin: 0; font-size: 1.15rem; color: var(--matt); }
+    .brand h1 { margin: 0; font-size: 1.15rem; color: var(--on-shrub); }
     .top-nav {
       display: flex;
       align-items: center;
@@ -62,7 +71,7 @@
     }
     .nav-link {
       background: transparent;
-      color: var(--matt);
+      color: var(--on-shrub);
       border: 1px solid transparent;
       padding: 7px 12px;
       border-radius: 8px;
@@ -72,8 +81,8 @@
       text-decoration: none;
     }
     .nav-link:hover, .nav-link.active {
-      background: rgba(253, 255, 212, 0.16);
-      border-color: rgba(253, 255, 212, 0.45);
+      background: rgba(248, 250, 249, 0.14);
+      border-color: rgba(234, 179, 8, 0.65);
     }
     .header-actions {
       display: flex;
@@ -82,7 +91,7 @@
       flex-wrap: wrap;
     }
     .lang-select {
-      background: var(--matt);
+      background: var(--card);
       color: var(--shrub);
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -94,7 +103,7 @@
     }
     .btn {
       background: var(--shrub);
-      color: var(--matt);
+      color: var(--on-shrub);
       border: none;
       border-radius: 9px;
       padding: 10px 15px;
@@ -105,7 +114,7 @@
     }
     .btn:hover { background: var(--shrub-mid); }
     .btn-matt {
-      background: var(--matt);
+      background: var(--card);
       color: var(--shrub);
       border: 1px solid var(--shrub);
     }
@@ -115,7 +124,7 @@
       color: var(--shrub);
       border: 1px solid var(--border);
     }
-    .btn-secondary:hover { background: #ecefa8; }
+    .btn-secondary:hover { background: var(--surface-hover); }
     .btn-danger { background: var(--danger); color: #fff; }
     .page-container {
       max-width: 1180px;
@@ -134,7 +143,7 @@
     @media (max-width: 820px) { .auth-grid { grid-template-columns: 1fr; } }
     .welcome-panel {
       background: linear-gradient(155deg, var(--shrub), var(--shrub-light));
-      color: var(--matt);
+      color: var(--on-shrub);
       border-radius: 16px;
       padding: 28px;
       display: flex;
@@ -143,7 +152,7 @@
       box-shadow: 0 10px 26px rgba(7, 55, 55, 0.16);
     }
     .welcome-panel h2 {
-      color: var(--matt);
+      color: var(--on-shrub);
       border: none;
       font-size: 1.5rem;
       margin: 0 0 10px 0;
@@ -157,17 +166,17 @@
       font-size: 0.93rem;
     }
     .feature-list li {
-      background: rgba(253, 255, 212, 0.12);
+      background: rgba(248, 250, 249, 0.10);
       padding: 9px 12px;
       border-radius: 9px;
-      border-left: 3px solid var(--matt);
+      border-left: 3px solid var(--gold);
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 22px;
-      box-shadow: 0 4px 14px rgba(7, 55, 55, 0.07);
+      box-shadow: 0 4px 16px rgba(7, 55, 55, 0.06);
     }
     .card h2 {
       margin: 0 0 14px 0;
@@ -180,7 +189,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      background: var(--matt);
+      background: var(--matt-soft);
       padding: 5px;
       border-radius: 10px;
       border: 1px solid var(--border);
@@ -197,7 +206,7 @@
     }
     .pill-tab.active {
       background: var(--shrub);
-      color: var(--matt);
+      color: var(--on-shrub);
     }
     label {
       display: block;
@@ -209,14 +218,15 @@
     input, select {
       width: 100%;
       padding: 10px 12px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-input);
       border-radius: 9px;
       font-size: 0.94rem;
       color: var(--text);
-      background: #fff;
+      background: var(--card);
     }
     input:focus, select:focus {
-      outline: 2px solid var(--shrub);
+      outline: 2px solid var(--shrub-mid);
+      outline-offset: 1px;
       border-color: var(--shrub);
     }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -232,9 +242,10 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .nav-tab:hover { background: var(--matt-soft); }
     .nav-tab.active {
       background: var(--shrub);
-      color: var(--matt);
+      color: var(--on-shrub);
       border-color: var(--shrub);
     }
     #map { width: 100%; height: 370px; border-radius: 12px; border: 2px solid var(--border); }
@@ -244,12 +255,12 @@
       border-radius: 999px;
       font-size: 0.78rem;
       font-weight: 700;
-      background: var(--matt);
+      background: var(--matt-soft);
       color: var(--shrub);
       border: 1px solid var(--border);
     }
     .log-box {
-      background: #fafce8;
+      background: var(--matt);
       border: 1px solid var(--border);
       border-radius: 9px;
       padding: 10px;
@@ -260,7 +271,7 @@
     }
     table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 700; }
+    th { color: var(--muted); font-weight: 700; background: var(--matt); }
     .hidden { display: none !important; }
     .error { color: var(--danger); font-size: 0.86rem; margin-top: 8px; font-weight: 600; }
     .hint { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
@@ -271,16 +282,17 @@
       border: 1.5px solid var(--border);
       border-radius: 10px;
       padding: 10px;
-      background: #ffffff;
+      background: var(--card);
       cursor: pointer;
       transition: all 0.15s ease;
       text-align: left;
     }
-    .car-card:hover { border-color: var(--shrub); }
+    .car-card:hover { border-color: var(--shrub); background: var(--matt); }
     .car-card.active {
       background: var(--shrub);
-      color: var(--matt);
-      border-color: var(--shrub);
+      color: var(--on-shrub);
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold);
     }
     .car-card .car-title { font-weight: 700; font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; }
     .car-card .car-meta { font-size: 0.76rem; opacity: 0.85; margin-top: 3px; }
@@ -289,15 +301,15 @@
   
     .avatar-circle {
       width: 38px; height: 38px; border-radius: 50%;
-      background: var(--matt); color: var(--shrub);
+      background: var(--gold); color: var(--shrub);
       display: inline-flex; align-items: center; justify-content: center;
       font-weight: 800; font-size: 0.9rem; overflow: hidden;
-      border: 2px solid var(--matt); flex-shrink: 0;
+      border: 2px solid var(--on-shrub); flex-shrink: 0;
     }
     .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
     .avatar-lg {
       width: 84px; height: 84px; font-size: 1.5rem;
-      border: 3px solid var(--shrub); background: var(--shrub); color: var(--matt);
+      border: 3px solid var(--shrub); background: var(--shrub); color: var(--on-shrub);
     }
     .map-search-bar {
       display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0;
@@ -323,8 +335,8 @@
       height: 28px;
       border-radius: 50%;
       background: var(--shrub);
-      color: var(--matt);
-      border: 2px solid var(--matt);
+      color: var(--on-shrub);
+      border: 2px solid var(--on-shrub);
       font-size: 1.1rem;
       font-weight: 800;
       line-height: 1;
